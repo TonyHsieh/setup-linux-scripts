@@ -66,6 +66,7 @@ This repository adheres to strict architectural boundaries governing how tools a
 - **[`docs/prime-directives.md`](docs/prime-directives.md)** — Architectural Prime Directives manifesto
 - **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, and Hermes Kanban swarms
 - **[`docs/agent-sandbox-k8s-roadmap.md`](docs/agent-sandbox-k8s-roadmap.md)** — Evolution from local Podman to GitOps Kubernetes (ArgoCD + Kargo)
+- **[`docs/hp-envy-cachyos.md`](docs/hp-envy-cachyos.md)** — HP ENVY Notebook (`envy`, CachyOS) Tier 0 Wi-Fi, lid-open `rfkill`, Intel 3165, and `systemd-resolved` hardware fixes
 
 ---
 
@@ -85,6 +86,8 @@ sudo cachyos-rate-mirrors   # or: rate-mirrors arch | sudo tee /etc/pacman.d/mir
 # 2. Synchronize databases & upgrade system packages
 sudo pacman -Syu
 ```
+> [!TIP]
+> **HP ENVY Notebook (`envy`) Hardware Notes**: If setting up CachyOS on the HP ENVY Notebook (Intel Wireless 3165, board `816D`), apply the Tier 0 lid-open `rfkill` udev override, Wi-Fi power-save, IPv4 DHCP, and `systemd-resolved` fixes documented in **[`docs/hp-envy-cachyos.md`](docs/hp-envy-cachyos.md)**.
 
 #### Ubuntu / Debian (WSL2)
 ```bash
@@ -727,6 +730,12 @@ The original procedural scripts and templates are archived under [`legacy/`](leg
 ---
 
 ## 📝 9. Changes & Architectural Fixes (CHANGES)
+
+### 2026-12-02: HP ENVY Notebook (CachyOS) Wi-Fi & Lid-Open `rfkill` Fixes
+* **HP ENVY Hardware Guide**: Added [`docs/hp-envy-cachyos.md`](docs/hp-envy-cachyos.md) documenting Tier 0 native host fixes for the HP ENVY Notebook (`envy`, board `816D`, Intel Wireless 3165):
+  * **Lid-Open `rfkill` Soft-Block**: Added `/etc/udev/hwdb.d/90-hp-envy-lid-rfkill.hwdb` to override generic HP `KEYBOARD_KEY_d7=wlan` (`e057`/`0xd7` on lid open, `e058`/`0xd8` on lid close).
+  * **IPv4 Mesh Roam Stability**: Required IPv4 (`ipv4.may-fail no`, `ipv4.dhcp-timeout 60`) in NetworkManager to prevent getting stuck in an IPv6-only state after mesh AP roams.
+  * **Intel 3165 Power Save & DNS Race**: Disabled Wi-Fi power saving (`/etc/NetworkManager/conf.d/wifi-powersave-off.conf`, `/etc/modprobe.d/iwlwifi.conf`) and switched `/etc/resolv.conf` to `/run/systemd/resolve/stub-resolv.conf` to eliminate NetworkManager/Tailscale `systemd-resolved` conflicts.
 
 ### 2026-11-11: Herdr Agent Supervisor Runtime Integration (Track A Phase 6)
 * **Herdr Installer**: Added `--with-herdr` (or `--herdr`) opt-in flag to [`bootstrap.sh`](bootstrap.sh) that auto-detects system architecture (`x86_64`, `aarch64`), downloads the pre-compiled GitHub release from `herdrdev/herdr`, creates `hc` shorthand symlinks in `~/.local/bin/`, and falls back to `cargo install`.
