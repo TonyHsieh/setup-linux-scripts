@@ -12,6 +12,7 @@ This document records hardware-specific Wi-Fi stability fixes for the **HP ENVY 
 | **DMI Vendor / Product / Board** | `HP` / `HP ENVY Notebook` / `816D` |
 | **DMI Modalias Prefix** | `dmi:*:svnHP:pnHPENVYNotebook:*` |
 | **Wi-Fi Adapter** | Intel Dual Band Wireless-AC 3165 (`8086:3165`, `iwlwifi` / `iwlmvm`) |
+| **Graphics (Hybrid)** | Intel Skylake HD Graphics 520 (`i915`) + NVIDIA GeForce 940M (`GM108M`, no NVENC) |
 | **Airplane Mode ACPI Device** | `HPQ6001` (`wireless_hotkey` module) |
 
 ---
@@ -162,6 +163,58 @@ If `nordvpnd` is installed but not actively used alongside Tailscale and UFW, di
 ```bash
 sudo systemctl disable --now nordvpnd.service nordvpnd.socket
 ```
+
+---
+
+## 6. Steam & Steam Link / Remote Play on KDE Plasma Wayland (`-pipewire-dmabuf`)
+
+### Symptoms
+- Streaming games over **Steam Link / Steam Remote Play** from KDE Plasma Wayland produces a **black screen** (audio/cursor only) because Wayland blocks legacy X11 screen capture.
+- Launching `steam` from a remote **SSH / tmux** terminal fails with:
+  ```text
+  CSdlUpdateUI: SDL_Init failed: No available video device
+  CBaseLinuxUpdateUI::BaseCreateWindow: XOpenDisplay failed
+  Unable to open X11 display, exiting
+  ```
+
+### Root Cause
+Steam on Linux does **not** use a `-wayland` flag for Remote Play video capture — it requires **`-pipewire-dmabuf`** (zero-copy GPU capture via PipeWire + XDG Desktop Portal) or **`-pipewire`** (standard PipeWire fallback). Additionally, SSH/tmux shells lack KDE Plasma's `DISPLAY`, `WAYLAND_DISPLAY`, and `XAUTHORITY` session environment variables.
+
+### Prerequisites (Already Present on CachyOS)
+Verify PipeWire, KDE's desktop portal, and 32-bit GBM/Mesa (required by 32-bit Steam for DMA-BUF) are installed:
+```bash
+pacman -Q pipewire wireplumber xdg-desktop-portal-kde lib32-mesa
+```
+
+### Permanent Desktop Launcher Override
+Copy `/usr/share/applications/steam.desktop` into `~/.local/share/applications/` (so `pacman` upgrades don't overwrite it) and add `-pipewire-dmabuf` to every `Exec=` action:
+
+```bash
+mkdir -p ~/.local/share/applications
+cp /usr/share/applications/steam.desktop ~/.local/share/applications/steam.desktop
+sed -i 's|^Exec=/usr/bin/steam |Exec=/usr/bin/steam -pipewire-dmabuf |' ~/.local/share/applications/steam.desktop
+update-desktop-database ~/.local/share/applications
+```
+*(If `-pipewire-dmabuf` ever causes glitches on hybrid Intel HD 520 + NVIDIA 940M graphics, substitute `-pipewire` instead.)*
+
+### Launching or Restarting Steam Remotely (SSH / tmux)
+1. Shut down any already-running Steam instance first (otherwise Steam ignores new CLI flags and focuses the old process):
+   ```bash
+   steam -shutdown
+   ```
+2. Launch Steam inside the active KDE Plasma graphical session using `systemd-run --user` (automatically inherits `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, and D-Bus, and stays alive after SSH disconnects):
+   ```bash
+   systemd-run --user --collect /usr/bin/steam -pipewire-dmabuf
+   ```
+
+### Verification & Notes
+- Confirm the user launcher override has `-pipewire-dmabuf`:
+  ```bash
+  grep -n "^Exec=" ~/.local/share/applications/steam.desktop
+  ```
+- **KDE Screen-Sharing Approval**: The first time Steam Link connects, KDE Plasma displays an XDG Desktop Portal permission dialog on the laptop. Make sure the desktop is unlocked (locally or via `krdp` Remote Desktop) and click **Allow**.
+- **Per-Game Launch Options**: Avoid forcing `PROTON_ENABLE_WAYLAND=1` or `SDL_VIDEODRIVER=wayland` inside individual game Launch Options when using Steam Link, as native Wayland game windows can interfere with Steam's overlay/capture hook.
+- **Hardware Encoding Note**: The HP ENVY's Maxwell NVIDIA GeForce 940M (`GM108M`) does **not** include NVENC hardware video encoding; Remote Play encoding relies on Intel Skylake VA-API or CPU. If streaming stutters, test toggling **Enable hardware encoding** under **Steam → Settings → Remote Play → Advanced Host Options**.
 
 ---
 
