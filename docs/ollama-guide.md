@@ -288,3 +288,79 @@ jl down-webui
   # Check total container disk usage
   podman system df
   ```
+
+---
+
+## 🧠 9. Hybrid CPU/GPU MoE Inference via `llama.cpp` (Qwen4-35B-A3B)
+
+While Ollama is ideal for dense 1.5B–14B models that fit cleanly in VRAM, sparse Mixture-of-Experts (MoE) models with massive per-layer n-gram/Engram embedding tables—such as **Qwen4-35B-A3B** (~3B active parameters, ~57B total including its ~20B n-gram table)—spill heavily into system RAM under Ollama's default eager load.
+
+For these workloads, the container mesh includes an on-demand **`local-llama-cpp`** service (`ghcr.io/ggml-org/llama.cpp:server-cuda`, build `13209+`) configured for **hybrid CPU/GPU + lazy SSD offload**:
+* **Hot experts** cached in GPU VRAM (`--moe-cache-mib 2048`, `--moe-cache-cpu-share 0.85`).
+* **Cold MoE experts** parked in system RAM (`-cmoe`).
+* **Per-layer n-gram embedding table** kept on SSD and read on demand (`--load-mode none --lazy-mode auto -ot per_layer_token_embd=CPU`).
+* **WSL2 Rootless Podman CUDA Passthrough**: Mounts `/dev/dxg`, `/usr/lib/wsl/lib:ro`, and `/usr/lib/wsl/drivers:ro` with `LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64`—zero global `apt` compilers and zero local CUDA builds.
+
+### 9.1 Hardware & WSL2 `.wslconfig` Prerequisites (32 GB Host / 8 GB VRAM)
+
+`unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` requires ~19+ GiB RSS in WSL2 plus ~32 GB of WSL ext4 disk space (`~/.cache/llama.cpp`). Ensure `C:\Users\<you>\.wslconfig` allocates enough RAM, swap, and CPU threads (MoE experts run on CPU):
+
+```ini
+[wsl2]
+memory=24GB
+swap=8GB
+processors=14
+networkingMode=mirrored
+dnsTunneling=true
+autoProxy=true
+
+[experimental]
+autoMemoryReclaim=disabled
+```
+
+Apply changes from Windows PowerShell (`wsl --shutdown`), reopen WSL, and verify with `free -h` (~23–24 GiB `Mem`, `8Gi` `Swap`).
+
+> [!NOTE]
+> `jl up-qwen4` includes a built-in RAM guard (exits cleanly if WSL2 has `< 18 GiB` RAM) and automatically stops `local-ollama` so Qwen4 gets exclusive access to the 8 GB RTX 4070 VRAM.
+
+### 9.2 Switchable Presets & Lifecycle Commands
+
+| Command | Context | KV Cache | Target VRAM | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| `jl up-qwen4-32k` *(default)* | `32768` | `f16` | ~6.5 GiB | Fastest daily coding & chat (benchmarked baseline) |
+| `jl up-qwen4-64k` | `65536` | `q8_0` | ~6.8–7.2 GiB | Long-context coding / Hermes Agent (`>= 64K` required) |
+| `jl up-qwen4 64k-f16` | `65536` | `f16` | ~7.4 GiB | Max KV precision at 64K (tighter VRAM headroom) |
+| `jl up-qwen4-webui 32k` | `32768` | `f16` | ~6.5 GiB | Qwen4 + Open WebUI (`https://chat.localhost`) without starting Ollama |
+
+```bash
+# Start Qwen4 (first run downloads ~32 GB into ~/.cache/llama.cpp on WSL ext4)
+jl up-qwen4-32k       # or: jl up-qwen4-64k
+
+# Watch Hugging Face download progress, VRAM usage, and tok/s timings
+jl qwen4-logs
+
+# Verify server health and loaded model alias (qwen4-local)
+jl qwen4-status
+
+# Stop llama-cpp container when done (frees all RAM/VRAM)
+jl down-qwen4
+```
+
+### 9.3 Endpoints & Client Integration
+
+* **llama.cpp Built-in Web UI**: `http://127.0.0.1:8080` or `https://llama.localhost`
+* **OpenAI-Compatible API**: `http://127.0.0.1:8080/v1` (model alias: `qwen4-local`)
+* **Open WebUI (`https://chat.localhost`)**: Pre-wired via `OPENAI_API_BASE_URLS=http://local-llama-cpp:8080/v1` — select `qwen4-local` from the model picker.
+* **OpenCode (`oc`)**: Pre-configured under the `llama-cpp` provider in `~/.config/opencode/opencode.json`:
+  ```bash
+  oc --model llama-cpp/qwen4-local
+  ```
+
+### 9.4 Model Cache & Storage Maintenance
+
+* **Cache Directory**: `~/.cache/llama.cpp` (mounted to `/cache` via `LLAMA_CACHE=/cache` on WSL ext4 for fast `mmap` reads—never place on `/mnt/c`).
+* **Inspect / Reclaim Disk Space**:
+  ```bash
+  du -sh ~/.cache/llama.cpp
+  rm -rf ~/.cache/llama.cpp   # removes downloaded GGUF weights
+  ```

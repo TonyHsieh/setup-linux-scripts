@@ -41,7 +41,7 @@ Every AI agent reading this workspace must adhere to these directives unconditio
 * **Non-NixOS Host Reality**: No `sudo` for agents on WSL2, CachyOS, or macOS (no instant rootfs rollback).
 
 ### 5. MCP Server Boundaries (Containers vs. Nix Derivations)
-* **Puppeteer / Playwright / Databases ARE Container Workloads**: Heavy browser runtimes with complex C++ dependencies run as ephemeral Podman containers (`docker.io/mcp/puppeteer:latest`).
+* **Playwright / Databases ARE Container Workloads**: Heavy browser runtimes with complex C++ dependencies run as ephemeral Podman containers (`mcr.microsoft.com/playwright/mcp`).
 * **Filesystem / Git MCP Tools ARE Nix Derivations**: Local tools run as fast, offline, cryptographically pinned Nix binaries in `/nix/store`, completely eliminating slow and insecure `npx -y` downloads.
 
 ### 6. Terminal Multiplexer Harmony (Tmux vs. Herdr)

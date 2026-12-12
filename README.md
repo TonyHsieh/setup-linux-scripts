@@ -34,7 +34,7 @@ flowchart TD
         M2["Wildcard SSL (*.localhost certificates)"]
         M3["BentoPDF UI (https://pdf.localhost)"]
         M4["PostgreSQL 16 (localhost:5432 devdb)"]
-        M5["On-Demand Puppeteer MCP (browser tool for agents)"]
+        M5["On-Demand Playwright MCP (browser tool for agents)"]
         M6["Task Runner (jl status / jl up / jl down)"]
     end
 
@@ -58,12 +58,13 @@ This repository adheres to strict architectural boundaries governing how tools a
 2. **Never Install Global Compilers**: Language compilers (Rust, Go, Node, Python) live strictly inside per-project `devenv.nix` environments, never in global profiles.
 3. **Unified AI Agent Suite (`numtide/llm-agents.nix`)**: All AI CLIs (OpenCode, Hermes, Claude Code, Herdr, Antigravity) are declared in Nix. The binary cache (`cache.numtide.com`) is preserved by never overriding `nixpkgs.follows`.
 4. **Geoffrey Huntley 3-Layer Sandbox**: Enforces source-patched safe Git guardrails (no force pushes) and isolated worktrees (Layer 2) or Nix-built rootless Podman/gVisor containers (Layer 3) before granting agents execution access.
-5. **MCP Boundaries**: Heavy browser tools (Puppeteer) run as Podman containers; local filesystem tools run as offline Nix store binaries.
+5. **MCP Boundaries**: Heavy browser tools (Playwright) run as Podman containers; local filesystem tools run as offline Nix store binaries.
 6. **Multiplexer Harmony**: Tmux uses prefix `Ctrl-b`; Herdr uses prefix `Ctrl-a`.
 
 👉 Essential Architectural Documentation:
 - **[`AGENTS.md`](AGENTS.md)** — Repository operating rules & prompt injections for autonomous agents
 - **[`docs/prime-directives.md`](docs/prime-directives.md)** — Architectural Prime Directives manifesto
+- **[`docs/agent-skills-and-plugins.md`](docs/agent-skills-and-plugins.md)** — Declarative agent skills (`pstack`) & native lifecycle plugins (`ponytail`)
 - **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, and Hermes Kanban swarms
 - **[`docs/agent-sandbox-k8s-roadmap.md`](docs/agent-sandbox-k8s-roadmap.md)** — Evolution from local Podman to GitOps Kubernetes (ArgoCD + Kargo)
 
@@ -498,9 +499,10 @@ The repository provides a rootless Podman stack with Traefik v3 ingress and auto
 | **Traefik Dashboard** | [https://traefik.localhost/dashboard/](https://traefik.localhost/dashboard/) | Default | Real-time proxy metrics, router rules, and health (port 8088) |
 | **PostgreSQL Database** | `localhost:5432` | Default | Local dev DB (`devuser` / `devpassword` / `devdb`) |
 | **Ollama Local LLM** | [https://ollama.localhost](https://ollama.localhost) | `llm` | Offline LLM inference engine & OpenAI-compatible endpoint (port 11434) |
+| **llama.cpp CUDA (Qwen4)** | [https://llama.localhost](https://llama.localhost) | `qwen4` | On-demand hybrid CPU/GPU MoE inference server (`Qwen4-35B-A3B`, port 8080) |
 | **Ubooquity 3 Books** | [https://books.localhost](https://books.localhost) | `books` / `apps` | Folder-preserving e-book and comic reader UI (mounts `$HOME/Books`) |
 | **Plex Media Server** | [https://plex.localhost](https://plex.localhost) | `media` | Local media streaming server (mounts `$HOME/Media`, port 32400) |
-| **Puppeteer MCP** | Stdio (On-demand) | Agent Tool | Headless browser scraping tool for AI agents (zero idle RAM) |
+| **Playwright MCP** | Stdio (On-demand) | Agent Tool | Headless browser automation & accessibility snapshots for AI agents (zero idle RAM) |
 
 ### Task Runner Commands (`jl` Alias)
 Manage the local services using the `jl` task runner:
@@ -524,6 +526,14 @@ jl llm-pull <m> # Pull model into Ollama (e.g., jl llm-pull qwen2.5-coder:7b)
 jl llm-run <m>  # Start interactive chat REPL (e.g., jl llm-run qwen2.5-coder:1.5b)
 jl llm-list     # List downloaded local models
 jl llm-status   # Display active models and memory footprint
+
+# 🧠 On-Demand Hybrid CPU/GPU MoE Inference (Qwen4-35B-A3B via llama.cpp CUDA)
+jl up-qwen4-32k       # Start Qwen4 (32K ctx, f16 KV cache; auto-stops Ollama for exclusive VRAM)
+jl up-qwen4-64k       # Start Qwen4 (64K ctx, q8_0 KV cache; fits 8 GB VRAM)
+jl up-qwen4-webui     # Start Qwen4 + Open WebUI on https://chat.localhost
+jl down-qwen4         # Stop llama-cpp CUDA container
+jl qwen4-status       # Check /health and /v1/models on http://127.0.0.1:8080
+jl qwen4-logs         # Follow download progress, VRAM footprint, and tok/s logs
 
 
 # 📚 On-Demand Homelab Services
@@ -635,7 +645,7 @@ git pull && jl sync-auth-key && jl up-remote
 > * **Tailscale & SOPS Deep Dive (What & Why)**: **[docs/tailscale-auth-key-rotator.md](docs/tailscale-auth-key-rotator.md)** (envelope encryption, GitHub Actions rotation, and [new-machine onboarding](docs/tailscale-auth-key-rotator.md#-step-by-step-onboarding-a-brand-new-machine)).
 > * **Remote HTTPS Endpoints & Sidecars**: **[docs/tailscale-ingress.md](docs/tailscale-ingress.md)** (Port 443 MagicDNS routing and `TS_MACHINE_ID`).
 > * **Zero-Trust SSH & Remote Desktop**: **[docs/tailscale-ssh.md](docs/tailscale-ssh.md)** (`jl up-ssh`) and **[docs/remote-desktop.md](docs/remote-desktop.md)** (`jl up-desktop`).
-> * **Local Services & Ollama**: **[docs/local-services.md](docs/local-services.md)** and **[docs/ollama-guide.md](docs/ollama-guide.md)**.
+> * **Local Services, Ollama & Qwen4 (`llama.cpp` CUDA)**: **[docs/local-services.md](docs/local-services.md)**, **[docs/ollama-guide.md](docs/ollama-guide.md)**, and **[Hybrid CPU/GPU MoE Guide (Qwen4-35B-A3B)](docs/ollama-guide.md#-9-hybrid-cpugpu-moe-inference-via-llamacpp-qwen4-35b-a3b)**.
 
 ---
 
@@ -650,16 +660,20 @@ Modern AI developer agents and supervisors are provisioned and pre-configured ou
   - Read the complete **[docs/herdr-guide.md](docs/herdr-guide.md)** for architecture, local Ollama vs. Google Gemini model routing, and multi-agent coordination examples.
 * **[OpenCode](https://opencode.ai/)** (`opencode` / shorthand `oc`): Open-source pair programming agent.
   - Pre-configured with the **Google Antigravity (`agy`)** skill and `/agy` command.
-  - Pre-configured with containerized on-demand **Puppeteer MCP**.
+  - Pre-configured with containerized on-demand **Playwright MCP**.
 * **[Hermes Agent](https://nousresearch.com/)** (`hermes` / shorthand `ha`): Autonomous research and development agent by Nous Research.
-  - Pre-configured with containerized on-demand **Puppeteer MCP**.
+  - Pre-configured with containerized on-demand **Playwright MCP**.
 * **[Google Antigravity CLI](https://antigravity.google.com)** (`agy`): Deep reasoning and Google Cloud orchestration tool.
 
-### Testing Puppeteer MCP
-Agents run Puppeteer on-demand via container stdio (`podman run --rm -i docker.io/mcp/puppeteer:latest`). You can test the engine anytime:
+### Testing Playwright MCP
+Agents run Playwright on-demand via container stdio (`podman run -i --rm --init --network=host --label ephemeral=true mcr.microsoft.com/playwright/mcp`). You can test the engine anytime:
 ```bash
-echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}' | podman run --rm -i docker.io/mcp/puppeteer:latest
+echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}' | podman run --rm -i mcr.microsoft.com/playwright/mcp
 ```
+
+### Curated Agent Skills & Lifecycle Plugins
+Portable `SKILL.md` workflows (curated [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) skills: `correct`, `blast-radius`, `tdd`, `how`, `unslop`, `benchmark-checklist`) are pinned in [`flake.nix`](flake.nix) and fanned out declaratively across OpenCode, Antigravity, Claude Code, and Hermes via [`home/ai-agents.nix`](home/ai-agents.nix). Native lifecycle-hook plugins like [**Ponytail**](https://github.com/DietrichGebert/ponytail) are wired per agent to avoid duplicate prompt injection.
+* Read the complete **[`docs/agent-skills-and-plugins.md`](docs/agent-skills-and-plugins.md)** for setup commands, skill catalog, and update workflows (`nix flake update ponytail cursor-plugins && ./bootstrap.sh`).
 
 ---
 

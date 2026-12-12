@@ -146,7 +146,7 @@ Ollama runs as a Tier 2 rootless Podman container, **not** because of execution 
 ## 🔌 7. MCP Server Boundaries: Containers vs. Nix Derivations
 
 * **Heavy / Browser Tools ARE Podman Containers**:
-  * Tools like **Puppeteer / Playwright** require a full headless Chromium browser with complex C++ rendering engines and display shims. Running them via `podman run -i --rm docker.io/mcp/puppeteer:latest` traps malicious web scripts inside a disposable container.
+  * Tools like **Playwright** require a full headless Chromium browser with complex C++ rendering engines and display shims. Running them via `podman run -i --rm --init --network=host --label ephemeral=true mcr.microsoft.com/playwright/mcp` traps malicious web scripts inside a disposable container.
 * **Local Tooling ARE Nix Derivations**:
   * Local filesystem and Git MCP servers must be packaged as **Nix derivations**, replacing slow, unpinned, and insecure `npx -y` downloads with instant, offline, cryptographically verified local binaries.
 

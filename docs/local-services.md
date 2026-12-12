@@ -37,12 +37,12 @@ flowchart TD
     end
 
     subgraph OnDemand["On-Demand Agent Tooling"]
-        PuppeteerMCP["Puppeteer MCP (podman run --rm -i ... stdio)"]
+        PlaywrightMCP["Playwright MCP (podman run --rm -i ... stdio)"]
     end
 
     Browser -->|HTTP/HTTPS| P80 & P443
     DevClients -->|Direct TCP| P5432
-    Agents -->|stdio I/O| PuppeteerMCP
+    Agents -->|stdio I/O| PlaywrightMCP
     Agents -->|psql / TCP| P5432
 
     P80 --> RouterHTTP
@@ -65,7 +65,7 @@ flowchart TD
 | **Open WebUI** | `https://chat.localhost` | `llm` / `webui` | 80/443 (internal 8080) | ChatGPT-style browser chat UI for Ollama & cloud LLMs |
 | **Ubooquity 3 Books** | `https://books.localhost` | `books` / `apps` | 80/443 (internal 2202/2203) | Folder-preserving e-book and comic server (mounts `$HOME/Books`) |
 | **Plex Media Server** | `https://plex.localhost` | `media` | `0.0.0.0:32400` | Local media streaming server (mounts `$HOME/Media`) |
-| **Puppeteer MCP** | Stdio (On-demand) | Agent Tool | None (zero idle RAM) | Headless Chromium web scraping for AI agents |
+| **Playwright MCP** | Stdio (On-demand) | Agent Tool | None (zero idle RAM) | Headless Chromium automation & accessibility snapshots for AI agents |
 
 > [!TIP]
 > All HTTP requests (e.g. `http://pdf.localhost`, `http://ollama.localhost`, `http://chat.localhost`) automatically redirect to HTTPS with valid TLS certificates.
@@ -139,15 +139,15 @@ podman exec local-postgres psql -U devuser -d devdb -c "SELECT version();"
 
 ---
 
-## 🤖 5. Using Puppeteer MCP for AI Agents
+## 🤖 5. Using Playwright MCP for AI Agents
 
-Rather than running an idle Chromium browser container continuously in the background, Puppeteer MCP executes **on-demand** over stdio.
+Rather than running an idle Chromium browser container continuously in the background, Playwright MCP executes **on-demand** over stdio.
 
 ### OpenCode Configuration (`~/.config/opencode/opencode.json`)
 ```json
 {
   "mcp": {
-    "puppeteer": {
+    "playwright": {
       "type": "local",
       "command": [
         "podman",
@@ -155,7 +155,10 @@ Rather than running an idle Chromium browser container continuously in the backg
         "-i",
         "--rm",
         "--init",
-        "docker.io/mcp/puppeteer:latest"
+        "--network=host",
+        "--label",
+        "ephemeral=true",
+        "mcr.microsoft.com/playwright/mcp"
       ]
     }
   }
@@ -165,15 +168,15 @@ Rather than running an idle Chromium browser container continuously in the backg
 ### Hermes Agent Configuration (`~/.hermes/config.yaml`)
 ```yaml
 mcp_servers:
-  puppeteer:
+  playwright:
     command: podman
-    args: ["run", "-i", "--rm", "--init", "docker.io/mcp/puppeteer:latest"]
+    args: ["run", "-i", "--rm", "--init", "--network=host", "--label", "ephemeral=true", "mcr.microsoft.com/playwright/mcp"]
 ```
 
-### Verifying Puppeteer MCP Functionality
+### Verifying Playwright MCP Functionality
 Run this one-liner to verify the containerized MCP engine responds to JSON-RPC initialization:
 ```bash
-echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}' | podman run --rm -i docker.io/mcp/puppeteer:latest
+echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}' | podman run --rm -i mcr.microsoft.com/playwright/mcp
 ```
 
 ---

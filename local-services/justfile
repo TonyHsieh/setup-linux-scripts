@@ -13,6 +13,7 @@ export BOOKS_DIR_2 := env_var_or_default('BOOKS_DIR_2', env_var_or_default('BOOK
 export BOOKS_DIR_3 := env_var_or_default('BOOKS_DIR_3', env_var_or_default('BOOKS_DIR', env_var('HOME') + '/Books'))
 export COMICS_DIR := env_var_or_default('COMICS_DIR', env_var_or_default('BOOKS_DIR', env_var('HOME') + '/Books'))
 export MEDIA_DIR := env_var_or_default('MEDIA_DIR', env_var('HOME') + '/Media')
+export LLAMA_CACHE_DIR := env_var_or_default('LLAMA_CACHE_DIR', env_var('HOME') + '/.cache/llama.cpp')
 
 default:
     @just --list -f {{justfile()}}
@@ -23,6 +24,17 @@ check-runtime:
         echo "❌ Error: Neither 'podman' nor 'docker' is installed on this host."; \
         echo "👉 Run './bootstrap.sh --with-host-deps' to install Podman and configure rootless sockets."; \
         exit 1; \
+    fi
+
+[private]
+ensure-traefik: check-runtime
+    @if [ ! -f {{justfile_directory()}}/certs/local-cert.pem ]; then \
+        echo "==> SSL certificates missing. Generating now..."; \
+        just -f {{justfile()}} certs; \
+    fi
+    @if ! {{CONTAINER_CMD}} ps -q -f name=traefik-ingress 2>/dev/null | grep -q .; then \
+        echo "==> Starting Traefik ingress (required for *.localhost HTTPS routes)..."; \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml up -d traefik; \
     fi
 
 # Start all local container services (default core profile)
@@ -71,9 +83,7 @@ up-llm:
         echo "👉 Endpoint: http://localhost:11434 (OpenAI API: http://localhost:11434/v1)"; \
         exit 0; \
     fi; \
-    if [ ! -f {{justfile_directory()}}/certs/local-cert.pem ]; then \
-        just -f {{justfile()}} certs; \
-    fi; \
+    just -f {{justfile()}} ensure-traefik; \
     echo "==> Starting containerized Ollama service via {{COMPOSE_CMD}}..."; \
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile llm up -d ollama; \
     echo "👉 Ollama is available at http://localhost:11434 and https://ollama.localhost"
@@ -153,10 +163,7 @@ llm-models:
 
 # --- 💬 Open WebUI Tasks ---
 # Start Open WebUI and Ollama (https://chat.localhost)
-up-webui:
-    @if [ ! -f {{justfile_directory()}}/certs/local-cert.pem ]; then \
-        just -f {{justfile()}} certs; \
-    fi
+up-webui: ensure-traefik
     @echo "==> Ensuring Ollama and Open WebUI are running via {{COMPOSE_CMD}}..."
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile llm --profile webui up -d ollama open-webui
     @echo "👉 Open WebUI is available at https://chat.localhost"
@@ -166,12 +173,69 @@ down-webui:
     @echo "==> Stopping Open WebUI..."
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile webui stop open-webui
 
+# --- 🧠 Qwen4 / llama.cpp CUDA Hybrid CPU/GPU Inference Tasks ---
+# Start Qwen4-35B-A3B via llama.cpp CUDA container (presets: 32k, 64k, 64k-f16)
+up-qwen4 preset="32k": check-runtime
+    @mem_gb=$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo); \
+    if [ "$mem_gb" -lt 18 ]; then \
+        echo "❌ WSL2 only has ${mem_gb} GiB RAM right now (Qwen4-35B-A3B UD-IQ4_XS needs ~19+ GiB RSS)."; \
+        echo "👉 From Windows PowerShell, run: wsl --shutdown"; \
+        echo "   Then reopen WSL, confirm 'free -h' shows ~24Gi, and re-run 'jl up-qwen4 {{preset}}'."; \
+        exit 1; \
+    fi
+    @if {{CONTAINER_CMD}} ps -q -f name=local-ollama 2>/dev/null | grep -q .; then \
+        echo "==> Stopping local-ollama so Qwen4 gets exclusive 8GB RTX 4070 VRAM..."; \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile llm stop ollama; \
+    fi
+    @just -f {{justfile()}} ensure-traefik
+    @mkdir -p "$LLAMA_CACHE_DIR"
+    @case "{{preset}}" in \
+        32k)     CTX=32768; KV=f16 ;; \
+        64k)     CTX=65536; KV=q8_0 ;; \
+        64k-f16) CTX=65536; KV=f16 ;; \
+        *) echo "❌ Unknown preset '{{preset}}'. Use: 32k, 64k, or 64k-f16"; exit 1 ;; \
+    esac; \
+    echo "==> Starting Qwen4-35B-A3B (preset={{preset}}, ctx=${CTX}, kv=${KV}) via {{COMPOSE_CMD}}..."; \
+    LLAMA_CTX_SIZE="$CTX" LLAMA_KV_CACHE_TYPE="$KV" \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 up -d --force-recreate llama-cpp; \
+    echo "👉 llama.cpp UI:  http://127.0.0.1:8080  (or https://llama.localhost)"; \
+    echo "👉 OpenAI API:    http://127.0.0.1:8080/v1  (OpenCode: llama-cpp/qwen4-local)"; \
+    echo "👉 Watch download/load progress: jl qwen4-logs"
+
+# Start Qwen4 with 32K context + f16 KV cache (~6.5 GiB VRAM)
+up-qwen4-32k:
+    @just -f {{justfile()}} up-qwen4 32k
+
+# Start Qwen4 with 64K context + q8_0 KV cache (Hermes-compatible, fits 8 GiB VRAM)
+up-qwen4-64k:
+    @just -f {{justfile()}} up-qwen4 64k
+
+# Start Qwen4 + Open WebUI (https://chat.localhost) without starting Ollama
+up-qwen4-webui preset="32k":
+    @just -f {{justfile()}} up-qwen4 {{preset}}
+    @echo "==> Starting Open WebUI (connected to local-llama-cpp)..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile webui up -d open-webui
+    @echo "👉 Open WebUI is available at https://chat.localhost (select model: qwen4-local)"
+
+# Stop Qwen4 / llama.cpp CUDA server
+down-qwen4: check-runtime
+    @echo "==> Stopping local-llama-cpp..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 stop llama-cpp
+
+# Check Qwen4 / llama.cpp health and loaded models
+qwen4-status:
+    @echo "==> Health:"
+    @curl -sf http://127.0.0.1:8080/health && echo "" || echo "⚠️ llama-server not ready yet (may still be downloading or loading model)."
+    @echo "==> Models:"
+    @curl -sf http://127.0.0.1:8080/v1/models | jq . 2>/dev/null || echo "⚠️ /v1/models unreachable."
+
+# Follow Qwen4 / llama.cpp container logs (shows Hugging Face download & VRAM/speed stats)
+qwen4-logs: check-runtime
+    {{CONTAINER_CMD}} logs -f local-llama-cpp
+
 # --- 📚 Ubooquity 3 E-Book & Comic Server Tasks ---
 # Start Ubooquity 3 Server (https://books.localhost)
-up-books:
-    @if [ ! -f {{justfile_directory()}}/certs/local-cert.pem ]; then \
-        just -f {{justfile()}} certs; \
-    fi
+up-books: ensure-traefik
     @mkdir -p ${BOOKS_DIR:-$HOME/Books}
     @echo "==> Starting Ubooquity 3 E-Book server via {{COMPOSE_CMD}}..."
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile books up -d ubooquity
@@ -186,10 +250,7 @@ down-books:
 
 # --- 🎬 Plex Media Server Tasks ---
 # Start Plex Media Server (https://plex.localhost)
-up-media:
-    @if [ ! -f {{justfile_directory()}}/certs/local-cert.pem ]; then \
-        just -f {{justfile()}} certs; \
-    fi
+up-media: ensure-traefik
     @mkdir -p ${MEDIA_DIR:-$HOME/Media}
     @echo "==> Starting Plex Media Server via {{COMPOSE_CMD}}..."
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile media up -d plex
@@ -445,24 +506,24 @@ mcp-info:
     @echo "======================================================================"
     @echo "👉 OpenCode MCP Configuration (~/.config/opencode/opencode.json):"
     @echo '  "mcp": {'
-    @echo '    "puppeteer": {'
+    @echo '    "playwright": {'
     @echo '      "type": "local",'
-    @echo '      "command": ["podman", "run", "-i", "--rm", "--init", "--label", "ephemeral=true", "docker.io/mcp/puppeteer:latest"]'
+    @echo '      "command": ["podman", "run", "-i", "--rm", "--init", "--network=host", "--label", "ephemeral=true", "mcr.microsoft.com/playwright/mcp"]'
     @echo '    }'
     @echo '  }'
     @echo "======================================================================"
     @echo "👉 Hermes Agent MCP Configuration (~/.hermes/config.yaml):"
     @echo 'mcp_servers:'
-    @echo '  puppeteer:'
+    @echo '  playwright:'
     @echo '    command: "podman"'
-    @echo '    args: ["run", "-i", "--rm", "--init", "--label", "ephemeral=true", "docker.io/mcp/puppeteer:latest"]'
+    @echo '    args: ["run", "-i", "--rm", "--init", "--network=host", "--label", "ephemeral=true", "mcr.microsoft.com/playwright/mcp"]'
     @echo "======================================================================"
 
 # Safely prune stale/created ephemeral MCP containers without touching stopped service mesh containers
 clean-mcp:
     @echo "==> Scanning for stale ephemeral MCP containers..."
     @STALE_IDS=$({{CONTAINER_CMD}} ps -a \
-        --filter "ancestor=docker.io/mcp/puppeteer:latest" \
+        --filter "ancestor=mcr.microsoft.com/playwright/mcp" \
         --filter "status=created" \
         --filter "status=exited" -q 2>/dev/null || true); \
     LABEL_IDS=$({{CONTAINER_CMD}} ps -a \

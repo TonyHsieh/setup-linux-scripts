@@ -526,13 +526,13 @@ detect_existing_deployments() {
     DETECTED_OLD_GENERATIONS=$(home-manager generations 2>/dev/null | wc -l || echo 0)
   fi
 
-  # 6. Check for stale ephemeral MCP containers (e.g. created/exited puppeteer)
+  # 6. Check for stale ephemeral MCP containers (e.g. created/exited playwright)
   if command -v podman >/dev/null 2>&1; then
     while IFS= read -r cid; do
       if [ -n "$cid" ]; then
         DETECTED_STALE_MCP+=("$cid")
       fi
-    done < <(podman ps -a --filter "ancestor=docker.io/mcp/puppeteer:latest" --filter "status=created" --filter "status=exited" -q 2>/dev/null || true)
+    done < <(podman ps -a --filter "ancestor=mcr.microsoft.com/playwright/mcp" --filter "status=created" --filter "status=exited" -q 2>/dev/null || true)
   fi
 
   local total_found=$(( ${#DETECTED_DUPLICATE_BINS[@]} + ${#DETECTED_DOTFILE_BACKUPS[@]} + ${#DETECTED_LEGACY_DIRS[@]} + ${#DETECTED_NIX_PROFILE_PKGS[@]} + ${#DETECTED_STALE_MCP[@]} ))
@@ -759,7 +759,7 @@ offer_and_run_cleanup() {
       fi
     fi
 
-    # 4. Clean stale ephemeral MCP containers (puppeteer / ephemeral)
+    # 4. Clean stale ephemeral MCP containers (playwright / ephemeral)
     if [ ${#DETECTED_STALE_MCP[@]} -gt 0 ]; then
       echo "==> Removing stale ephemeral MCP containers..."
       podman rm "${DETECTED_STALE_MCP[@]}" >/dev/null 2>&1 || true

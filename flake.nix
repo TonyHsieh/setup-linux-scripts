@@ -32,6 +32,16 @@
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
     };
+
+    # External Portable AI Agent Skills (Pattern 1: Declarative Skill Fan-Out)
+    ponytail = {
+      url = "github:DietrichGebert/ponytail";
+      flake = false;
+    };
+    cursor-plugins = {
+      url = "github:cursor/plugins";
+      flake = false;
+    };
   };
 
   outputs = { self, nixpkgs, home-manager, devenv, systems, ... }@inputs:

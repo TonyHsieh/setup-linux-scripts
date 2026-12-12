@@ -94,7 +94,79 @@ services:
       - "traefik.http.services.ollama.loadbalancer.server.port=11434"
       - "io.containers.autoupdate=registry"
 
-  # 💬 Open WebUI - ChatGPT-Style Web Interface for Ollama
+  # 🧠 llama.cpp CUDA Server (On-Demand Hybrid CPU/GPU MoE Inference, e.g. Qwen4-35B-A3B)
+  # Excluded from 'all' profile intentionally so it never competes with Ollama for 8GB VRAM.
+  llama-cpp:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: local-llama-cpp
+    restart: unless-stopped
+    profiles: ["qwen4", "llama"]
+    devices:
+      - /dev/dxg:/dev/dxg
+    environment:
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
+      - LLAMA_CACHE=/cache
+      - HF_TOKEN=${HF_TOKEN:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/cache"
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
+    command:
+      - "-hf"
+      - "${LLAMA_HF_REPO:-unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS}"
+      - "--alias"
+      - "${LLAMA_ALIAS:-qwen4-local}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "${LLAMA_CTX_SIZE:-32768}"
+      - "-np"
+      - "1"
+      - "-ngl"
+      - "99"
+      - "--fit"
+      - "off"
+      - "-cmoe"
+      - "--moe-cache-mib"
+      - "${LLAMA_MOE_CACHE_MIB:-2048}"
+      - "--moe-cache-cpu-share"
+      - "${LLAMA_MOE_CACHE_CPU_SHARE:-0.85}"
+      - "--load-mode"
+      - "none"
+      - "--lazy-mode"
+      - "auto"
+      - "-ot"
+      - "per_layer_token_embd=CPU"
+      - "-fa"
+      - "on"
+      - "-ctk"
+      - "${LLAMA_KV_CACHE_TYPE:-f16}"
+      - "-ctv"
+      - "${LLAMA_KV_CACHE_TYPE:-f16}"
+      - "--jinja"
+      - "--temp"
+      - "1.0"
+      - "--top-p"
+      - "0.95"
+      - "--top-k"
+      - "20"
+      - "--min-p"
+      - "0"
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.llama.rule=Host(`llama.localhost`)"
+      - "traefik.http.routers.llama.entrypoints=web,websecure"
+      - "traefik.http.routers.llama.tls=true"
+      - "traefik.http.services.llama.loadbalancer.server.port=8080"
+      - "io.containers.autoupdate=registry"
+
+  # 💬 Open WebUI - ChatGPT-Style Web Interface for Ollama & llama.cpp
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
     container_name: local-open-webui
@@ -102,6 +174,8 @@ services:
     profiles: ["llm", "webui", "all"]
     environment:
       - OLLAMA_BASE_URL=http://local-ollama:11434
+      - OPENAI_API_BASE_URLS=http://local-llama-cpp:8080/v1
+      - OPENAI_API_KEYS=local-llama-cpp
       - WEBUI_AUTH=false
       - WEBUI_NAME=Local AI Hub
     volumes:
