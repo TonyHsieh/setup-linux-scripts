@@ -364,3 +364,27 @@ jl down-qwen4
   du -sh ~/.cache/llama.cpp
   rm -rf ~/.cache/llama.cpp   # removes downloaded GGUF weights
   ```
+
+---
+
+## 🎯 10. When to Use Local LLMs (Qwen4 / Ollama) vs. Frontier Models (Gemini / Claude)
+
+Local models are free ($0 marginal cost) and 100% private, but slower (~25–28 tok/s decode for Qwen4-35B-A3B on an 8 GB RTX 4070) and less capable at deep multi-file reasoning than frontier cloud models. Treat local Qwen4 not as a replacement for Gemini/Claude, but as an **unlimited, private junior engineer and automated QA checker** that preserves your frontier quota for the hardest 20% of work.
+
+### Where Local Qwen4 Shines
+1. **High-Volume Automated Loops (Zero API Burn):**
+   * **Software Kitchen (`.kitchen`) Layer 3 Reviews:** Automated pre-commit/orchestrator diff reviews run dozens of times a day to catch tautological tests, leftover `print()`s, and YAGNI bloat without touching cloud quotas. `.kitchen` uses a hardware-aware `auto` chain: **Qwen4 (`llama.cpp`)** on 32 GB RAM / 8 GB VRAM hosts → **Ollama** (`qwen2.5-coder:7b` / `1.5b`) on smaller laptops → **OpenCode free tier** → `ESCALATE`.
+   * **Background Agent Workers:** Hermes/Kanban triage, log summarization, boilerplate unit tests, docstrings, commit messages, and repetitive refactors.
+2. **Sensitive & Private Data (Zero Cloud Exposure):**
+   * Financials, taxes, medical/legal PDFs, personal notes, `.env`/infrastructure audits, and NDA/proprietary client code—drag directly into **Open WebUI (`https://chat.localhost`)** (with multimodal vision via `mmproj-BF16.gguf` for screenshots and scanned docs).
+3. **Offline & Quota-Wall Resilience:**
+   * Flights, travel, spotty Wi-Fi, or hitting cloud rate limits—Qwen4 (32K–64K context) and Ollama models boot locally in seconds with no internet required.
+
+### Practical Model Selection Matrix
+
+| Task | Recommended Model | Why |
+| :--- | :--- | :--- |
+| Architecture, complex debugging, multi-file refactors, unfamiliar codebases | **Gemini / Claude** (Frontier) | Strongest reasoning, tool use, and lowest rework |
+| `.kitchen` Layer 3 diff gates, batch triage, boilerplate tests, commit messages | **Local Qwen4** (`llama.cpp`) | $0 cost, strict JSON schema support, unlimited loops |
+| Private/sensitive documents, personal finance, offline work | **Local Qwen4** (Open WebUI) | 100% local, zero retention, includes vision |
+| Quick 1-second CLI pipes or machines with `< 32 GB` RAM / `< 8 GB` VRAM | **Ollama** (`qwen2.5-coder:7b` / `1.5b`) or **OpenCode free** | Low memory footprint, instant startup |

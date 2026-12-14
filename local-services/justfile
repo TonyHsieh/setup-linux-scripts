@@ -633,9 +633,10 @@ herdr-reload:
 # Surgically update AI CLI agent suite (OpenCode, Hermes, Claude, Herdr, Antigravity) via numtide/llm-agents
 update-agents:
     #!/usr/bin/env bash
+    set -euo pipefail
     SCRIPT_DIR="$(cd "$(dirname "{{justfile()}}")/.." && pwd)"
     echo "==> 🔄 Surgically updating AI agent suite (numtide/llm-agents.nix)..."
-    nix flake lock "$SCRIPT_DIR" --update-input llm-agents
+    nix flake update llm-agents --flake "$SCRIPT_DIR"
     echo "==> Activating updated agents via Home Manager..."
     home-manager switch --flake "$SCRIPT_DIR"
     echo "🎉 AI CLI agent suite successfully updated to latest upstream releases!"
