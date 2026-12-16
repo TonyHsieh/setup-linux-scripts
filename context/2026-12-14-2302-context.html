@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Resumption Context — 2026-12-14 23:02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-code: #0b1220;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .header-title h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-meta span strong {
+      color: var(--accent-blue);
+      font-weight: 500;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--accent-green);
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 2.25rem;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    h2 .section-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    /* 3-Column Metrics Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.85rem;
+    }
+
+    .kv-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+      padding-bottom: 0.4rem;
+    }
+
+    .kv-list li:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .kv-key {
+      color: var(--text-secondary);
+    }
+
+    .kv-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    /* Alerts */
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.92rem;
+    }
+
+    .alert-resolved {
+      border-left-color: var(--accent-green);
+      background: rgba(52, 211, 153, 0.07);
+    }
+
+    .alert-info {
+      border-left-color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.07);
+    }
+
+    .alert-warn {
+      border-left-color: var(--accent-amber);
+      background: rgba(251, 191, 36, 0.07);
+    }
+
+    .alert-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .alert-resolved .alert-title { color: var(--accent-green); }
+    .alert-info .alert-title { color: var(--accent-blue); }
+    .alert-warn .alert-title { color: var(--accent-amber); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Code */
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background: var(--bg-code);
+      color: var(--accent-blue);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      margin-top: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+    }
+
+    .badge-high {
+      background: rgba(251, 113, 133, 0.16);
+      color: var(--accent-rose);
+      border: 1px solid rgba(251, 113, 133, 0.4);
+    }
+
+    .badge-medium {
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--accent-amber);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .badge-next {
+      background: rgba(129, 140, 248, 0.18);
+      color: var(--accent-indigo);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+    }
+
+    .badge-ok {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .badge-ondemand {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    /* Checklist cards */
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .step-title {
+      font-weight: 600;
+      font-size: 1rem;
+      color: #ffffff;
+    }
+
+    .step-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div class="header-title">
+        <h1>AI Agent Suite Upgrade &amp; Hermes 1.0.3 Hotfix Cleanup</h1>
+        <div class="header-meta">
+          <span>Timestamp: <strong>2026-12-14 23:02 (US/Pacific)</strong></span>
+          <span>Host: <strong>tonyh@AsusGA403u</strong></span>
+          <span>OS: <strong>Ubuntu 26.04.1 LTS (WSL2)</strong></span>
+          <span>Branch: <strong>main @ d205059</strong></span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Home Manager Activated &amp; Synced
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <section>
+      <h2><span class="section-num">01</span> System Overview &amp; Metrics Grid</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Workspace Environment</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Repository</span><span class="kv-val">setup-linux-scripts</span></li>
+            <li><span class="kv-key">Active Branch</span><span class="kv-val">main (merged origin)</span></li>
+            <li><span class="kv-key">HEAD Commit</span><span class="kv-val">d205059</span></li>
+            <li><span class="kv-key">Primary User</span><span class="kv-val">tonyh (/home/tonyh)</span></li>
+            <li><span class="kv-key">Host Machine</span><span class="kv-val">AsusGA403u (WSL2)</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Declarative Stack (Nix)</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">HM Profile</span><span class="kv-val">#wsl (alias: #tonyh)</span></li>
+            <li><span class="kv-key">llm-agents Lock</span><span class="kv-val">2026-12-14 (92ed3c3)</span></li>
+            <li><span class="kv-key">hermes-agent</span><span class="kv-val">1.0.3 (bundled py3.14)</span></li>
+            <li><span class="kv-key">AI CLI Suite</span><span class="kv-val">agy, claude, oc, herdr, ha</span></li>
+            <li><span class="kv-key">Binary Cache</span><span class="kv-val">cache.numtide.com</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Multi-Machine Matrix</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">WSL2 (tonyh)</span><span class="kv-val">Activated (2026-12-14)</span></li>
+            <li><span class="kv-key">WSL2 (thsieh)</span><span class="kv-val">Pending git pull + switch</span></li>
+            <li><span class="kv-key">CachyOS (thsieh)</span><span class="kv-val">Pending git pull + switch</span></li>
+            <li><span class="kv-key">CachyOS (thsieh01)</span><span class="kv-val">Pending git pull + switch</span></li>
+            <li><span class="kv-key">macOS (darwin)</span><span class="kv-val">Pending git pull + switch</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Incident Report / Key Technical Accomplishments -->
+    <section>
+      <h2><span class="section-num">02</span> Incident Report &amp; Key Technical Accomplishments</h2>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: Home Manager Build Failure on <code>hermes-agent-1.0.3</code> Upgrade</div>
+        <p>
+          Running <code>jl update-agents</code> bumped <code>numtide/llm-agents.nix</code> from <code>2026-11-25</code> to <code>2026-12-14</code>, upgrading <code>hermes-agent</code> from <code>0.23.0</code> to <code>1.0.3</code>. The upstream package switched to a bundled Nix Python environment (<code>python3-3.14.10-env</code>) and native <code>hermes_bootstrap</code> in <code>kanban_worker_client.py</code>, removing <code>bin/.hermes-wrapped</code>. This caused our temporary <code>hermesAgentPatched</code> wrapper in <code>home/ai-agents.nix</code> to fail with <code>No such file or directory</code>. Removed the now-obsolete wrapper, restored direct <code>llmPkgs.hermes-agent</code>, and re-activated cleanly.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">HARDENED: <code>jl update-agents</code> Recipe Silent Failure &amp; Deprecation Warning</div>
+        <p>
+          Previously, <code>update-agents</code> in <code>local-services/justfile</code> omitted <code>set -euo pipefail</code>, causing it to print a misleading success banner even when <code>home-manager switch</code> failed. Added strict error handling (<code>set -euo pipefail</code>) and replaced deprecated <code>nix flake lock "$SCRIPT_DIR" --update-input llm-agents</code> with <code>nix flake update llm-agents --flake "$SCRIPT_DIR"</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="alert-title">DIAGNOSED: Nix &amp; Home Manager Activation Warnings</div>
+        <p>
+          Confirmed both remaining warnings during <code>home-manager switch</code> are benign:
+          (1) <code>Git tree ... is dirty</code> is Nix's reminder for uncommitted changes (resolved by committing or setting <code>warn-dirty = false</code>);
+          (2) <code>'install' is a deprecated alias for 'add'</code> originates inside the pinned <code>home-manager</code> activation script and will resolve automatically on a future <code>home-manager</code> input bump.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Root Cause / Finding</th>
+              <th>Permanent Fix Applied</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>home/ai-agents.nix</code></td>
+              <td><code>hermesAgentPatched</code> grepped <code>bin/.hermes-wrapped</code>, which was removed in <code>hermes-agent</code> 1.0.3 (replaced by <code>HERMES_PYTHON</code> bundled env + <code>hermes_bootstrap</code>).</td>
+              <td>Deleted <code>hermesAgentPatched</code> derivation; restored direct <code>llmPkgs.hermes-agent</code> in <code>home.packages</code>.</td>
+            </tr>
+            <tr>
+              <td><code>AGENTS.md</code></td>
+              <td>Temporary Patches table still listed <code>hermesAgentPatched</code> (target removal 2027-01-15).</td>
+              <td>Removed resolved hotfix entry; only permanent <code>0001-forbid-force-push.patch</code> remains.</td>
+            </tr>
+            <tr>
+              <td><code>local-services/justfile</code></td>
+              <td><code>update-agents</code> ignored non-zero exit codes from <code>home-manager switch</code> and used deprecated <code>--update-input</code>.</td>
+              <td>Added <code>set -euo pipefail</code> and switched to <code>nix flake update llm-agents --flake "$SCRIPT_DIR"</code>.</td>
+            </tr>
+            <tr>
+              <td><code>flake.lock</code></td>
+              <td><code>llm-agents</code> was pinned to <code>2026-11-25</code> (<code>0ce72a4</code>).</td>
+              <td>Surgically bumped <code>llm-agents</code> to <code>2026-12-14</code> (<code>92ed3c3</code>), keeping base <code>nixpkgs</code> pinned.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Feature Status & Endpoints Matrix -->
+    <section>
+      <h2><span class="section-num">03</span> Feature Status &amp; Local Service Mesh Endpoints</h2>
+
+      <div class="alert alert-warn">
+        <div class="alert-title">Diagnostic Note</div>
+        <p>
+          Live container inspection (<code>podman ps</code>) could not be executed in this session due to a sandbox socket reset (<code>connection reset by peer</code>). Endpoints below reflect the declarative definitions in <code>local-services/docker-compose.yml</code> and <code>local-services/justfile</code>.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Container Name</th>
+              <th>Local Endpoint</th>
+              <th>Profile / Mode</th>
+              <th>Security &amp; Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Traefik v3 Ingress</strong></td>
+              <td><code>traefik-ingress</code></td>
+              <td><code>https://traefik.localhost</code><br /><code>http://localhost:8088</code></td>
+              <td><span class="badge badge-ok">Core Default</span></td>
+              <td>mkcert local TLS, HTTP→HTTPS redirect</td>
+            </tr>
+            <tr>
+              <td><strong>BentoPDF</strong></td>
+              <td><code>bentopdf</code></td>
+              <td><code>https://pdf.localhost</code></td>
+              <td><span class="badge badge-ok">Core Default</span></td>
+              <td>Local-only PDF toolkit via Traefik TLS</td>
+            </tr>
+            <tr>
+              <td><strong>PostgreSQL 16</strong></td>
+              <td><code>local-postgres</code></td>
+              <td><code>localhost:5432</code></td>
+              <td><span class="badge badge-ok">Core Default</span></td>
+              <td>Local dev DB (<code>devuser</code> / <code>devdb</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Ollama LLM</strong></td>
+              <td><code>local-ollama</code></td>
+              <td><code>https://ollama.localhost</code><br /><code>http://localhost:11434</code></td>
+              <td><span class="badge badge-ondemand">Profile: llm / all</span></td>
+              <td>64k context, Flash Attention, <code>q8_0</code> KV cache</td>
+            </tr>
+            <tr>
+              <td><strong>llama.cpp CUDA (Qwen4)</strong></td>
+              <td><code>local-llama-cpp</code></td>
+              <td><code>http://127.0.0.1:8080</code></td>
+              <td><span class="badge badge-ondemand">Profile: qwen4 / llama</span></td>
+              <td>Excluded from <code>all</code> to avoid 8GB VRAM clash with Ollama</td>
+            </tr>
+            <tr>
+              <td><strong>AI Agent CLI Suite</strong></td>
+              <td><em>Native Nix (/nix/store)</em></td>
+              <td><code>agy</code>, <code>claude</code>, <code>oc</code>, <code>ha</code>, <code>hc</code></td>
+              <td><span class="badge badge-ok">Home Manager</span></td>
+              <td>Updated 2026-12-14 via <code>cache.numtide.com</code>; state stays writable on host</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <section>
+      <h2><span class="section-num">04</span> Prioritized Resumption Checklist</h2>
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">1. Push Merged Commits &amp; Verify Updated Agent Binaries</span>
+            <span class="badge badge-high">HIGH</span>
+          </div>
+          <p class="step-desc">
+            Commit <code>d0a2df2</code> was merged with remote into <code>d205059</code>. Push to <code>origin/main</code>, commit this context checkpoint if desired, and confirm <code>agy</code> and <code>hermes</code> 1.0.3 versions resolve cleanly from <code>/nix/store</code>.
+          </p>
+          <pre>git status -s
+git push origin main
+agy --version
+hermes --version</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">2. Smoke-Test Hermes 1.0.3 Kanban Swarm Without Wrapper</span>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p class="step-desc">
+            Verify that <code>hermes-agent</code> 1.0.3's bundled <code>python3-3.14.10-env</code> and <code>hermes_bootstrap</code> spawn Kanban workers cleanly with zero missing-module errors (confirming the removed <code>hermesAgentPatched</code> workaround is truly no longer needed).
+          </p>
+          <pre>jl kanban-profiles
+jl kanban-board</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">3. Optional: Silence <code>warn-dirty</code> or Review Home Manager News</span>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p class="step-desc">
+            If the Nix dirty-tree warnings are noisy during active development, optionally add <code>warn-dirty = false;</code> to <code>nixConfig</code> in <code>flake.nix</code>. You can also mark the 416 Home Manager news items read.
+          </p>
+          <pre>home-manager news</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">4. Sync Updated Flake &amp; Agents Across Secondary Machines</span>
+            <span class="badge badge-next">NEXT MACHINE</span>
+          </div>
+          <p class="step-desc">
+            On CachyOS (<code>thsieh</code> / <code>thsieh01</code>) and macOS (<code>darwin</code>), pull <code>main</code> and activate the updated <code>llm-agents</code> lock and cleaned-up <code>home/ai-agents.nix</code>.
+          </p>
+          <pre>cd ~/_Projects/setup-linux-scripts
+git pull --rebase origin main
+home-manager switch --flake .</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <section>
+      <h2><span class="section-num">05</span> Git Commit &amp; File Audit</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Commit SHA</th>
+              <th>Summary</th>
+              <th>Key Files Affected</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>d205059</code></td>
+              <td>Merge remote-tracking branch <code>origin/main</code> (ort strategy)</td>
+              <td>Repository merge commit (HEAD)</td>
+            </tr>
+            <tr>
+              <td><code>d0a2df2</code></td>
+              <td><code>chore(agents): update llm-agents flake and drop obsolete hermes wrapper</code> (amended)</td>
+              <td><code>flake.lock</code>, <code>home/ai-agents.nix</code>, <code>AGENTS.md</code>, <code>local-services/justfile</code></td>
+            </tr>
+            <tr>
+              <td><code>da5796c</code></td>
+              <td><code>feat(local-services): add Qwen4 llama.cpp CUDA stack, ensure-traefik helper, and ops skill</code></td>
+              <td><code>local-services/docker-compose.yml</code>, <code>local-services/justfile</code>, <code>.agents/skills/local-services-ops/</code></td>
+            </tr>
+            <tr>
+              <td><code>315ab55</code></td>
+              <td><code>chore: Adding context</code></td>
+              <td><code>context/</code></td>
+            </tr>
+            <tr>
+              <td><code>2c6b241</code></td>
+              <td><code>fix: Multi-agent Kanban swarm verified end-to-end</code> (original 0.23.0 hotfix)</td>
+              <td><code>home/ai-agents.nix</code>, <code>local-services/justfile</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Generated: 2026-12-14 23:02:34 -0800</span>
+      <span>Antigravity • save-current-context skill • setup-linux-scripts</span>
+    </footer>
+
+  </div>
+</body>
+</html>
