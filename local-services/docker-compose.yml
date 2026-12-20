@@ -166,6 +166,51 @@ services:
       - "traefik.http.services.llama.loadbalancer.server.port=8080"
       - "io.containers.autoupdate=registry"
 
+  # ⚡ Strata CUDA MoE Inference Engine (On-Demand, e.g. Qwen4-35B-A3B)
+  # Excluded from 'all' profile and mutually exclusive with Ollama & llama-cpp (8GB VRAM + port 8080).
+  strata:
+    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:latest-cuda13}
+    container_name: local-strata
+    restart: unless-stopped
+    profiles: ["strata"]
+    devices:
+      - /dev/dxg:/dev/dxg
+    environment:
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
+      - FAMILY=${STRATA_FAMILY:-qwen4-35b-a3b}
+      - MODEL=${STRATA_MODEL:-UD-IQ4_XS}
+      - MODEL_PATH=${STRATA_MODEL_PATH:-}
+      - CONTEXT=${STRATA_CONTEXT:-32k}
+      - KV=${STRATA_KV:-int8}
+      - PARALLEL=${STRATA_PARALLEL:-1}
+      - VISION=${STRATA_VISION:-off}
+      - DRAFTING=${STRATA_DRAFTING:-auto}
+      - TUNE=${STRATA_TUNE:-skip}
+      - API_KEY=${STRATA_API_KEY:-}
+      - HF_TOKEN=${HF_TOKEN:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - strata-data:/data
+      - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/llama-cache:ro"
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    shm_size: 2gb
+    stop_grace_period: 2m
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.strata.rule=Host(`strata.localhost`)"
+      - "traefik.http.routers.strata.entrypoints=web,websecure"
+      - "traefik.http.routers.strata.tls=true"
+      - "traefik.http.services.strata.loadbalancer.server.port=8080"
+      - "io.containers.autoupdate=registry"
+
   # 💬 Open WebUI - ChatGPT-Style Web Interface for Ollama & llama.cpp
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
@@ -409,6 +454,7 @@ services:
 volumes:
   postgres-data:
   ollama-models:
+  strata-data:
   open-webui-data:
   ubooquity-data:
   plex-config:

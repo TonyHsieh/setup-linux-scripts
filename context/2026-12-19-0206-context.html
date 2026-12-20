@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Resumption Context — 2026-12-19 02:06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-code: #0b1220;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .header-title h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-meta span strong { color: var(--accent-blue); font-weight: 500; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--accent-green);
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    section { margin-bottom: 2.25rem; }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    h2 .section-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.85rem;
+    }
+
+    .kv-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+      padding-bottom: 0.4rem;
+    }
+
+    .kv-list li:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .kv-key { color: var(--text-secondary); }
+
+    .kv-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.92rem;
+    }
+
+    .alert-resolved { border-left-color: var(--accent-green); background: rgba(52, 211, 153, 0.07); }
+    .alert-info { border-left-color: var(--accent-blue); background: rgba(56, 189, 248, 0.07); }
+    .alert-warn { border-left-color: var(--accent-amber); background: rgba(251, 191, 36, 0.07); }
+
+    .alert-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .alert-resolved .alert-title { color: var(--accent-green); }
+    .alert-info .alert-title { color: var(--accent-blue); }
+    .alert-warn .alert-title { color: var(--accent-amber); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+
+    th, td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background: var(--bg-code);
+      color: var(--accent-blue);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      margin-top: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+    }
+
+    .badge-high { background: rgba(251, 113, 133, 0.16); color: var(--accent-rose); border: 1px solid rgba(251, 113, 133, 0.4); }
+    .badge-medium { background: rgba(251, 191, 36, 0.16); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-next { background: rgba(129, 140, 248, 0.18); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.45); }
+    .badge-ok { background: rgba(52, 211, 153, 0.14); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-ondemand { background: rgba(56, 189, 248, 0.14); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.35); }
+
+    .step-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .step-title { font-weight: 600; font-size: 1rem; color: #ffffff; }
+    .step-desc { font-size: 0.9rem; color: var(--text-secondary); }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div class="header-title">
+        <h1>Qwen4 MoE Tuning, Strata A/B Stack, Benchmark Harness &amp; LiteLLM Security Audit</h1>
+        <div class="header-meta">
+          <span>Timestamp: <strong>2026-12-19 02:06 (US/Pacific)</strong></span>
+          <span>Host: <strong>tonyh@AsusGA403u</strong></span>
+          <span>OS: <strong>Ubuntu 26.04.1 LTS (WSL2)</strong></span>
+          <span>Branch: <strong>main @ 7d4a3f3 (dirty)</strong></span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Strata + Benchmark Ready • LiteLLM 1.114.2 Verified
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <section>
+      <h2><span class="section-num">01</span> System Overview &amp; Metrics Grid</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Workspace Environment</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Repository</span><span class="kv-val">setup-linux-scripts</span></li>
+            <li><span class="kv-key">Active Branch</span><span class="kv-val">main (uncommitted edits)</span></li>
+            <li><span class="kv-key">HEAD Commit</span><span class="kv-val">7d4a3f3</span></li>
+            <li><span class="kv-key">GPU (WSL2)</span><span class="kv-val">RTX 4070 8GB (drv 617.14)</span></li>
+            <li><span class="kv-key">Host Machine</span><span class="kv-val">tonyh@AsusGA403u</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Declarative Stack &amp; LLM Engines</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">HM / Nixpkgs</span><span class="kv-val">Aligned 27.05 (flake.lock)</span></li>
+            <li><span class="kv-key">Active Containers</span><span class="kv-val">traefik-ingress, local-llama-cpp</span></li>
+            <li><span class="kv-key">New Engine</span><span class="kv-val">local-strata (latest-cuda13)</span></li>
+            <li><span class="kv-key">Cached Model</span><span class="kv-val">Qwen4-35B-A3B UD-IQ4_XS</span></li>
+            <li><span class="kv-key">LiteLLM Audit</span><span class="kv-val">1.114.2 (evaluating-ai-systems)</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Uncommitted Changes &amp; Proposals</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Modified</span><span class="kv-val">local-services/docker-compose.yml</span></li>
+            <li><span class="kv-key">Modified</span><span class="kv-val">local-services/justfile</span></li>
+            <li><span class="kv-key">Modified</span><span class="kv-val">flake.lock</span></li>
+            <li><span class="kv-key">Untracked</span><span class="kv-val">scripts/bench-llm.py</span></li>
+            <li><span class="kv-key">Pending /learn</span><span class="kv-val">local-services-ops proposal</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Incident Report / Key Technical Accomplishments -->
+    <section>
+      <h2><span class="section-num">02</span> Key Technical Accomplishments &amp; Audits</h2>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">ADDED: Qwen4 <code>32k-fast</code> Preset &amp; Side-by-Side <code>Strata</code> CUDA MoE Stack</div>
+        <p>
+          Confirmed <code>local-llama-cpp</code> already had <code>-cmoe</code> + <code>--moe-cache-mib</code> enabled, and added a <code>32k-fast</code> preset (<code>32K</code> context, <code>q8_0</code> KV cache, <code>3072 MiB</code> MoE VRAM cache) via <code>jl up-qwen4-fast</code>. Wired <code>Niko1221/Strata</code> (<code>ghcr.io/niko1221/strata:latest-cuda13</code>) as a mutually exclusive profile (<code>local-strata</code>) in <code>local-services/docker-compose.yml</code> that reuses the cached <code>~/.cache/llama.cpp</code> Qwen4 <code>UD-IQ4_XS</code> GGUF with zero duplicate download and auto-stops <code>local-ollama</code> / <code>local-llama-cpp</code> to protect 8 GiB VRAM and port <code>8080</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">BUILT: Stdlib-Only Streaming LLM Benchmark (<code>scripts/bench-llm.py</code> / <code>jl bench-llm</code>)</div>
+        <p>
+          Created <code>scripts/bench-llm.py</code> (zero third-party dependencies) to benchmark any OpenAI-compatible server on <code>http://127.0.0.1:8080/v1</code> with deterministic <code>temperature: 0</code>, 1 cold warmup + 3 timed runs across both short (~100 tok) and long (~4K tok repo config) prompts. Auto-fetches Strata's bearer key when <code>local-strata</code> is running and monitors <code>nvidia-smi</code> for WSL2 shared-VRAM spillover (&ge;95% VRAM).
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">AUDITED &amp; UPGRADED: Machine-Wide LiteLLM Check &rarr; <code>1.114.2</code></div>
+        <p>
+          Audited processes, systemd, Podman containers/images (including <code>open-webui</code>), <code>/nix/store</code>, <code>hermes-agent-1.0.3</code>, and all project virtualenvs. Confirmed no LiteLLM daemon/container is running; found <code>litellm==1.110.2</code> pinned inside <code>~/_Projects/evaluating-ai-systems</code>. Upgraded <code>requirements.txt</code> to <code>litellm==1.114.2</code>, <code>pyproject.toml</code> to <code>litellm&gt;=1.114.1</code>, synced <code>.devenv/state/venv</code>, verified <code>1.114.2</code>, and purged 136.8 MiB of old cached wheels via <code>uv cache clean litellm</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="alert-title">NOTED: Accidental Terminal Output in <code>README.md</code> &amp; Pending <code>/learn</code> Proposal</div>
+        <p>
+          (1) Commit <code>d805fc8</code> (from Arch/CachyOS) accidentally pasted <code>jl update-agents</code> terminal output into <code>README.md</code> lines 834–895; still pending cleanup.
+          (2) A <code>/learn</code> proposal (<code>learning_proposal.md</code>) is awaiting approval to update <code>.agents/skills/local-services-ops/SKILL.md</code> with Strata, VRAM exclusivity, <code>jl bench-llm</code>, and aligned Nix/HM upgrade conventions.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Change / Finding</th>
+              <th>Verification</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>local-services/docker-compose.yml</code></td>
+              <td>Added <code>strata</code> service (<code>latest-cuda13</code>, <code>/dev/dxg</code>, <code>memlock=-1</code>, <code>shm_size: 2gb</code>, <code>stop_grace_period: 2m</code>, <code>strata-data:/data</code>, <code>~/.cache/llama.cpp:/llama-cache:ro</code>, <code>strata.localhost</code>).</td>
+              <td><code>podman compose --profile strata config</code> valid.</td>
+            </tr>
+            <tr>
+              <td><code>local-services/justfile</code></td>
+              <td>Added <code>up-qwen4-fast</code>, <code>up-strata</code> (<code>32k</code>/<code>64k</code>/<code>compact</code>), <code>down-strata</code>, <code>strata-key</code>, <code>strata-status</code>, <code>strata-logs</code>, <code>bench-llm</code>; mutual exclusion across <code>ollama</code>/<code>llama-cpp</code>/<code>strata</code>.</td>
+              <td><code>just -f local-services/justfile --list</code> verified.</td>
+            </tr>
+            <tr>
+              <td><code>scripts/bench-llm.py</code></td>
+              <td>New stdlib-only streaming benchmark measuring TTFT, prefill/decode tok/s, and peak <code>nvidia-smi</code> VRAM.</td>
+              <td><code>py_compile</code> + <code>--help</code> passed.</td>
+            </tr>
+            <tr>
+              <td><code>~/_Projects/evaluating-ai-systems</code></td>
+              <td>Bumped <code>litellm</code> from <code>1.110.2</code> to <code>1.114.2</code> in <code>requirements.txt</code>, <code>pyproject.toml</code>, and <code>.devenv/state/venv</code>; cleaned <code>uv</code> cache.</td>
+              <td><code>importlib.metadata.version('litellm') == '1.114.2'</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Feature Status & Endpoints Matrix -->
+    <section>
+      <h2><span class="section-num">03</span> Feature Status &amp; Local Service Mesh Endpoints</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Container Name</th>
+              <th>Local Endpoint</th>
+              <th>Live Status</th>
+              <th>Security &amp; Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Traefik v3 Ingress</strong></td>
+              <td><code>traefik-ingress</code></td>
+              <td><code>https://traefik.localhost</code><br /><code>http://localhost:8088</code></td>
+              <td><span class="badge badge-ok">Up 2 days</span></td>
+              <td>mkcert wildcard TLS, HTTP&rarr;HTTPS redirect</td>
+            </tr>
+            <tr>
+              <td><strong>llama.cpp CUDA (Qwen4)</strong></td>
+              <td><code>local-llama-cpp</code></td>
+              <td><code>http://127.0.0.1:8080/v1</code><br /><code>https://llama.localhost</code></td>
+              <td><span class="badge badge-ok">Up 2 days</span></td>
+              <td>Presets: <code>32k</code>, <code>32k-fast</code> (3 GiB MoE cache), <code>64k</code>, <code>64k-f16</code></td>
+            </tr>
+            <tr>
+              <td><strong>Strata CUDA MoE</strong></td>
+              <td><code>local-strata</code></td>
+              <td><code>http://127.0.0.1:8080/v1</code><br /><code>https://strata.localhost</code></td>
+              <td><span class="badge badge-ondemand">Profile: strata</span></td>
+              <td>OpenAI + Anthropic APIs; auto-generated key (<code>jl strata-key</code>); exclusive 8GB VRAM</td>
+            </tr>
+            <tr>
+              <td><strong>Ollama LLM</strong></td>
+              <td><code>local-ollama</code></td>
+              <td><code>https://ollama.localhost</code><br /><code>http://localhost:11434</code></td>
+              <td><span class="badge badge-ondemand">Created</span></td>
+              <td>Auto-stopped when <code>llama-cpp</code> or <code>strata</code> starts</td>
+            </tr>
+            <tr>
+              <td><strong>Open WebUI</strong></td>
+              <td><code>local-open-webui</code></td>
+              <td><code>https://chat.localhost</code></td>
+              <td><span class="badge badge-ondemand">Exited (7d)</span></td>
+              <td>Verified does not bundle LiteLLM</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <section>
+      <h2><span class="section-num">04</span> Prioritized Resumption Checklist</h2>
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">1. Activate Aligned Home Manager / Justfile &amp; Run A/B Benchmark (llama.cpp vs. Strata)</span>
+            <span class="badge badge-high">HIGH</span>
+          </div>
+          <p class="step-desc">
+            Run <code>jl switch</code> to activate the aligned <code>nixpkgs</code>/<code>home-manager</code> 27.05 lock and sync the updated <code>justfile</code>/<code>docker-compose.yml</code>, then benchmark <code>llama.cpp</code> (<code>32k-fast</code>) against <code>Strata</code> (<code>32k</code>) on the exact same cached <code>UD-IQ4_XS</code> weights.
+          </p>
+          <pre>jl switch
+jl up-qwen4-fast &amp;&amp; jl qwen4-status
+jl bench-llm
+jl up-strata 32k &amp;&amp; jl strata-logs   # wait for model ready
+jl bench-llm</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">2. Review &amp; Approve Pending <code>/learn</code> Proposal + Clean <code>README.md</code> Paste Glitch</span>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p class="step-desc">
+            Approve updating <code>.agents/skills/local-services-ops/SKILL.md</code> with Strata/benchmark conventions, remove the accidental terminal paste in <code>README.md</code> lines 834–895, remove untracked <code>scripts/__pycache__/</code>, and commit/push the Strata + benchmark changes.
+          </p>
+          <pre>rm -rf scripts/__pycache__
+git status -s
+git add local-services/docker-compose.yml local-services/justfile scripts/bench-llm.py
+git commit -m "feat(local-services): add Strata CUDA MoE stack, qwen4 32k-fast preset, and bench-llm"</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">3. Commit LiteLLM <code>1.114.2</code> Upgrade in <code>evaluating-ai-systems</code></span>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p class="step-desc">
+            If you want the LiteLLM security floor persisted in git for <code>evaluating-ai-systems</code>, commit the updated <code>requirements.txt</code> and <code>pyproject.toml</code> in that repository.
+          </p>
+          <pre>cd ~/_Projects/evaluating-ai-systems
+git diff requirements.txt pyproject.toml</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">4. Sync Updated Flake &amp; Local Services Across Secondary Machines</span>
+            <span class="badge badge-next">NEXT MACHINE</span>
+          </div>
+          <p class="step-desc">
+            Once pushed to <code>origin/main</code>, pull and switch on CachyOS (<code>thsieh</code> / <code>thsieh01</code>) and macOS (<code>darwin</code>).
+          </p>
+          <pre>cd ~/_Projects/setup-linux-scripts
+git pull --rebase origin main
+jl switch</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <section>
+      <h2><span class="section-num">05</span> Git Commit &amp; File Audit</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Commit SHA</th>
+              <th>Summary</th>
+              <th>Key Files Affected</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>working tree</code></td>
+              <td><em>Uncommitted:</em> Strata CUDA service, <code>qwen4</code> <code>32k-fast</code> preset, and <code>scripts/bench-llm.py</code></td>
+              <td><code>local-services/docker-compose.yml</code>, <code>local-services/justfile</code>, <code>scripts/bench-llm.py</code>, <code>flake.lock</code></td>
+            </tr>
+            <tr>
+              <td><code>7d4a3f3</code></td>
+              <td>Merge branch <code>main</code> (ArchLinux aligned lockfile merge)</td>
+              <td><code>flake.lock</code>, <code>README.md</code></td>
+            </tr>
+            <tr>
+              <td><code>375a8fa</code></td>
+              <td><code>chore(context): new context saved</code></td>
+              <td><code>context/2026-12-14-2302-context.html</code></td>
+            </tr>
+            <tr>
+              <td><code>d805fc8</code></td>
+              <td><code>chore: updated version and updated documentation.</code></td>
+              <td><code>flake.lock</code> (nixpkgs + llm-agents bump), <code>README.md</code></td>
+            </tr>
+            <tr>
+              <td><code>d0a2df2</code></td>
+              <td><code>chore(agents): update llm-agents flake and drop obsolete hermes wrapper</code></td>
+              <td><code>flake.lock</code>, <code>home/ai-agents.nix</code>, <code>AGENTS.md</code>, <code>local-services/justfile</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Generated: 2026-12-19 02:06:15 -0800</span>
+      <span>Antigravity • save-current-context skill • setup-linux-scripts</span>
+    </footer>
+
+  </div>
+</body>
+</html>

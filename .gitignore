@@ -40,3 +40,8 @@ local-services/.env
 Screenshot_*.png
 books_directory.txt
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+

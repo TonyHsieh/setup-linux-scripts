@@ -174,7 +174,7 @@ down-webui:
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile webui stop open-webui
 
 # --- 🧠 Qwen4 / llama.cpp CUDA Hybrid CPU/GPU Inference Tasks ---
-# Start Qwen4-35B-A3B via llama.cpp CUDA container (presets: 32k, 64k, 64k-f16)
+# Start Qwen4-35B-A3B via llama.cpp CUDA container (presets: 32k, 32k-fast, 64k, 64k-f16)
 up-qwen4 preset="32k": check-runtime
     @mem_gb=$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo); \
     if [ "$mem_gb" -lt 18 ]; then \
@@ -187,16 +187,21 @@ up-qwen4 preset="32k": check-runtime
         echo "==> Stopping local-ollama so Qwen4 gets exclusive 8GB RTX 4070 VRAM..."; \
         {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile llm stop ollama; \
     fi
+    @if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then \
+        echo "==> Stopping local-strata so llama.cpp gets exclusive 8GB RTX 4070 VRAM & port 8080..."; \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata stop strata; \
+    fi
     @just -f {{justfile()}} ensure-traefik
     @mkdir -p "$LLAMA_CACHE_DIR"
     @case "{{preset}}" in \
-        32k)     CTX=32768; KV=f16 ;; \
-        64k)     CTX=65536; KV=q8_0 ;; \
-        64k-f16) CTX=65536; KV=f16 ;; \
-        *) echo "❌ Unknown preset '{{preset}}'. Use: 32k, 64k, or 64k-f16"; exit 1 ;; \
+        32k)      CTX=32768; KV=f16;  MOE_CACHE="${LLAMA_MOE_CACHE_MIB:-2048}" ;; \
+        32k-fast) CTX=32768; KV=q8_0; MOE_CACHE="${LLAMA_MOE_CACHE_MIB:-3072}" ;; \
+        64k)      CTX=65536; KV=q8_0; MOE_CACHE="${LLAMA_MOE_CACHE_MIB:-2048}" ;; \
+        64k-f16)  CTX=65536; KV=f16;  MOE_CACHE="${LLAMA_MOE_CACHE_MIB:-2048}" ;; \
+        *) echo "❌ Unknown preset '{{preset}}'. Use: 32k, 32k-fast, 64k, or 64k-f16"; exit 1 ;; \
     esac; \
-    echo "==> Starting Qwen4-35B-A3B (preset={{preset}}, ctx=${CTX}, kv=${KV}) via {{COMPOSE_CMD}}..."; \
-    LLAMA_CTX_SIZE="$CTX" LLAMA_KV_CACHE_TYPE="$KV" \
+    echo "==> Starting Qwen4-35B-A3B (preset={{preset}}, ctx=${CTX}, kv=${KV}, moe_cache=${MOE_CACHE}MiB) via {{COMPOSE_CMD}}..."; \
+    LLAMA_CTX_SIZE="$CTX" LLAMA_KV_CACHE_TYPE="$KV" LLAMA_MOE_CACHE_MIB="$MOE_CACHE" \
         {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 up -d --force-recreate llama-cpp; \
     echo "👉 llama.cpp UI:  http://127.0.0.1:8080  (or https://llama.localhost)"; \
     echo "👉 OpenAI API:    http://127.0.0.1:8080/v1  (OpenCode: llama-cpp/qwen4-local)"; \
@@ -205,6 +210,10 @@ up-qwen4 preset="32k": check-runtime
 # Start Qwen4 with 32K context + f16 KV cache (~6.5 GiB VRAM)
 up-qwen4-32k:
     @just -f {{justfile()}} up-qwen4 32k
+
+# Start Qwen4 with 32K context + q8_0 KV cache + 3 GiB MoE VRAM cache (faster tg/s on 8 GiB VRAM)
+up-qwen4-fast:
+    @just -f {{justfile()}} up-qwen4 32k-fast
 
 # Start Qwen4 with 64K context + q8_0 KV cache (Hermes-compatible, fits 8 GiB VRAM)
 up-qwen4-64k:
@@ -232,6 +241,116 @@ qwen4-status:
 # Follow Qwen4 / llama.cpp container logs (shows Hugging Face download & VRAM/speed stats)
 qwen4-logs: check-runtime
     {{CONTAINER_CMD}} logs -f local-llama-cpp
+
+# --- ⚡ Strata CUDA MoE Inference Engine Tasks (Side-by-Side A/B with llama.cpp) ---
+# Start Strata with Qwen4-35B-A3B (presets: 32k, 64k, compact)
+up-strata preset="32k": check-runtime
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mem_gb=$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)
+    if [ "{{preset}}" != "compact" ] && [ "$mem_gb" -lt 18 ]; then
+        echo "❌ WSL2 only has ${mem_gb} GiB RAM right now (Qwen4-35B-A3B UD-IQ4_XS needs ~19+ GiB RSS)."
+        echo "👉 From Windows PowerShell, run: wsl --shutdown  (or try 'jl up-strata compact' for the 11.5 GiB pack)."
+        exit 1
+    fi
+    if {{CONTAINER_CMD}} ps -q -f name=local-ollama 2>/dev/null | grep -q .; then
+        echo "==> Stopping local-ollama so Strata gets exclusive 8GB RTX 4070 VRAM..."
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile llm stop ollama
+    fi
+    if {{CONTAINER_CMD}} ps -q -f name=local-llama-cpp 2>/dev/null | grep -q .; then
+        echo "==> Stopping local-llama-cpp so Strata gets exclusive 8GB RTX 4070 VRAM & port 8080..."
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 stop llama-cpp
+    fi
+    just -f {{justfile()}} ensure-traefik
+    mkdir -p "$LLAMA_CACHE_DIR"
+
+    MODEL_PATH_ARG="${STRATA_MODEL_PATH:-}"
+    case "{{preset}}" in
+        32k)
+            CTX="32k"; MODEL="UD-IQ4_XS"; KV="int8"
+            ;;
+        64k)
+            CTX="64k"; MODEL="UD-IQ4_XS"; KV="int8"
+            ;;
+        compact)
+            CTX="32k"; MODEL="Compact"; KV="int8"; MODEL_PATH_ARG=""
+            ;;
+        *)
+            echo "❌ Unknown preset '{{preset}}'. Use: 32k, 64k, or compact"
+            exit 1
+            ;;
+    esac
+
+    # Reuse already-downloaded Unsloth Qwen4-35B-A3B UD-IQ4_XS GGUFs from ~/.cache/llama.cpp when present
+    if [ "$MODEL" = "UD-IQ4_XS" ] && [ -z "$MODEL_PATH_ARG" ]; then
+        REPO_DIR="$LLAMA_CACHE_DIR/models--unsloth--Qwen4-35B-A3B-GGUF"
+        if [ -f "$REPO_DIR/refs/main" ]; then
+            REV="$(tr -d '[:space:]' < "$REPO_DIR/refs/main")"
+            if [ -d "$REPO_DIR/snapshots/$REV/UD-IQ4_XS" ]; then
+                MODEL_PATH_ARG="/llama-cache/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/$REV/UD-IQ4_XS"
+                echo "==> Reusing cached Qwen4 UD-IQ4_XS GGUF from $LLAMA_CACHE_DIR (no duplicate download)..."
+            fi
+        fi
+    fi
+
+    echo "==> Starting Strata (preset={{preset}}, model=${MODEL}, ctx=${CTX}, kv=${KV}) via {{COMPOSE_CMD}}..."
+    STRATA_MODEL="$MODEL" STRATA_CONTEXT="$CTX" STRATA_KV="$KV" STRATA_MODEL_PATH="$MODEL_PATH_ARG" \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata up -d --force-recreate strata
+    echo "👉 Strata OpenAI API:    http://127.0.0.1:8080/v1  (or https://strata.localhost)"
+    echo "👉 Strata Anthropic API: http://127.0.0.1:8080     (Claude Code compatible)"
+    echo "👉 Watch startup/load:   jl strata-logs"
+    echo "👉 Show API key:         jl strata-key"
+
+# Stop Strata CUDA MoE server (allows up to 2m for graceful VRAM unload)
+down-strata: check-runtime
+    @echo "==> Stopping local-strata..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata stop strata
+
+# Print Strata's auto-generated (or configured) API key
+strata-key: check-runtime
+    @{{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker
+
+# Check Strata health and loaded models
+strata-status: check-runtime
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Health:"
+    curl -sf http://127.0.0.1:8080/health && echo "" || echo "⚠️ Strata not ready yet (may still be preparing or loading model)."
+    KEY="$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tr -d '\r\n' || true)"
+    echo "==> Models:"
+    if [ -n "$KEY" ]; then
+        curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:8080/v1/models | jq . 2>/dev/null || echo "⚠️ /v1/models unreachable."
+    else
+        curl -sf http://127.0.0.1:8080/v1/models | jq . 2>/dev/null || echo "⚠️ /v1/models unreachable (key may be required)."
+    fi
+
+# Follow Strata container logs
+strata-logs: check-runtime
+    {{CONTAINER_CMD}} logs -f local-strata
+
+# Benchmark active local OpenAI-compatible LLM (llama.cpp or Strata) on http://127.0.0.1:8080/v1
+bench-llm *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    BENCH_SCRIPT=""
+    for d in "{{justfile_directory()}}/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+        if [ -f "$d/scripts/bench-llm.py" ]; then
+            BENCH_SCRIPT="$d/scripts/bench-llm.py"
+            break
+        fi
+    done
+    if [ -z "$BENCH_SCRIPT" ]; then
+        echo "⚠️ scripts/bench-llm.py not found." >&2
+        exit 1
+    fi
+    # Auto-detect Strata bearer key if local-strata is running and OPENAI_API_KEY is unset
+    if [ -z "${OPENAI_API_KEY:-}" ] && {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then
+        STRATA_KEY="$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tail -n1 | tr -d '\r\n' || true)"
+        if [ -n "$STRATA_KEY" ]; then
+            export OPENAI_API_KEY="$STRATA_KEY"
+        fi
+    fi
+    exec python3 "$BENCH_SCRIPT" {{ARGS}}
 
 # --- 📚 Ubooquity 3 E-Book & Comic Server Tasks ---
 # Start Ubooquity 3 Server (https://books.localhost)
