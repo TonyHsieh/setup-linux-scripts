@@ -988,6 +988,59 @@ EOF
     chmod 600 "$PROJECT_LOCAL_ENV"
   fi
 
+  # 7.8.5. Bootstrap Git author identity in ~/.gitconfig if not yet configured
+  if command -v git >/dev/null 2>&1; then
+    CURRENT_GIT_NAME="$(git config --get user.name 2>/dev/null || true)"
+    CURRENT_GIT_EMAIL="$(git config --get user.email 2>/dev/null || true)"
+
+    if [ -z "$CURRENT_GIT_NAME" ] || [ -z "$CURRENT_GIT_EMAIL" ]; then
+      echo ""
+      echo "==> 🪪 Configuring Global Git Identity (~/.gitconfig)..."
+      echo "    ℹ️  Nix/Home Manager manages ~/.config/git/config as a read-only symlink into"
+      echo "       /nix/store (for shared aliases & defaults from home/git.nix), so"
+      echo "       'git config --global' fails with Permission denied."
+      echo "       Git reads both files, so personal identity is stored in writable ~/.gitconfig."
+
+      if [ -t 0 ] || [ -e /dev/tty ]; then
+        if [ -z "$CURRENT_GIT_NAME" ]; then
+          echo -n "    GitHub/Git user.name (press Enter to skip): "
+          INPUT_GIT_NAME=""
+          if [ -e /dev/tty ]; then
+            read -r INPUT_GIT_NAME < /dev/tty 2>/dev/null || true
+          elif [ -t 0 ]; then
+            read -r INPUT_GIT_NAME 2>/dev/null || true
+          fi
+          if [ -n "$INPUT_GIT_NAME" ]; then
+            git config --file "$HOME/.gitconfig" user.name "$INPUT_GIT_NAME"
+            CURRENT_GIT_NAME="$INPUT_GIT_NAME"
+          fi
+        fi
+
+        if [ -z "$CURRENT_GIT_EMAIL" ]; then
+          echo -n "    GitHub/Git user.email (press Enter to skip): "
+          INPUT_GIT_EMAIL=""
+          if [ -e /dev/tty ]; then
+            read -r INPUT_GIT_EMAIL < /dev/tty 2>/dev/null || true
+          elif [ -t 0 ]; then
+            read -r INPUT_GIT_EMAIL 2>/dev/null || true
+          fi
+          if [ -n "$INPUT_GIT_EMAIL" ]; then
+            git config --file "$HOME/.gitconfig" user.email "$INPUT_GIT_EMAIL"
+            CURRENT_GIT_EMAIL="$INPUT_GIT_EMAIL"
+          fi
+        fi
+      fi
+
+      if [ -n "$CURRENT_GIT_NAME" ] && [ -n "$CURRENT_GIT_EMAIL" ]; then
+        echo "   ✓ Saved Git identity in ~/.gitconfig ($CURRENT_GIT_NAME <$CURRENT_GIT_EMAIL>)."
+      else
+        echo "   ⚠️  Git identity is not fully configured yet. Set it anytime with:"
+        [ -z "$CURRENT_GIT_NAME" ] && echo "      git config --file ~/.gitconfig user.name \"Your Name\""
+        [ -z "$CURRENT_GIT_EMAIL" ] && echo "      git config --file ~/.gitconfig user.email \"your-github-email@example.com\""
+      fi
+    fi
+  fi
+
   # 7.8. Authorize host SSH key in .sops.yaml for zero-trust secret decryption
   if [ -x "$SCRIPT_DIR/scripts/register-host-key.sh" ]; then
     echo "==> Verifying host SSH key authorization in .sops.yaml..."
