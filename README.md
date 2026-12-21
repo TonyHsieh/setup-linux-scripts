@@ -620,7 +620,7 @@ You do **not** need to manually renew certificates. Both local and remote layers
 
 ### 🔑 First-Time New Machine Tailscale & SOPS Onboarding
 
-On a freshly bootstrapped machine, complete these steps once so it can decrypt `secrets/tailscale.enc.yaml` in memory and start `jl up-remote`:
+On a freshly bootstrapped machine, complete these steps once so it can decrypt `secrets/tailscale.enc.yaml` in memory, join the host Tailnet, and start `jl up-remote` (note: `./bootstrap.sh` now also prompts interactively for Git identity in `~/.gitconfig` and host Tailscale onboarding `[Y/n]` if not yet configured):
 
 ```bash
 # 1. Generate ~/.ssh/id_ed25519 (if missing) & append public key to .sops.yaml
@@ -640,8 +640,8 @@ git config --file ~/.gitconfig user.email "your-github-email@example.com"
 # 5. Commit & push .sops.yaml (triggers GitHub Actions to re-encrypt, or run 'sops updatekeys -y secrets/tailscale.enc.yaml' on an authorized peer)
 git add .sops.yaml && git commit -m "chore(sops): authorize $(hostname -s) SSH key" && git push
 
-# 6. Pull re-encrypted secret, verify SOPS decryption, and start Tailscale ingress
-git pull && jl sync-auth-key && jl up-remote
+# 6. Pull re-encrypted secret, verify SOPS decryption, join host Tailnet & start ingress
+git pull && jl sync-auth-key && jl init-tailscale && jl up-remote
 ```
 
 > [!TIP]

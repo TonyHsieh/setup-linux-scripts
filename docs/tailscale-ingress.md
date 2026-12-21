@@ -77,9 +77,8 @@ When deploying across multiple laptops (e.g. an Asus ROG Zephyrus, an HP Envy, o
 1. **Environment Configuration (`.env`):**
    The compose stack checks `~/.local/share/local-services/.env`:
    ```bash
-   # Machine identifier for Tailnet hostnames
+   # Machine identifier for Tailnet hostnames (zero plaintext secrets on disk; TS_AUTHKEY is decrypted in memory)
    TS_MACHINE_ID=asus
-   TS_AUTHKEY=tskey-auth-...
    ```
 2. **Automatic Detection (`bootstrap.sh`):**
    When running `./bootstrap.sh` on a new laptop, if `.env` does not exist, the script automatically reads the machine's hostname (e.g., `ThinkPadX1`, `DellXPS`), sanitizes it to lowercase (`thinkpad`, `dell`), and scaffolds `.env` automatically.
@@ -106,10 +105,14 @@ If this is a **brand-new machine**, authorize its SSH key first:
    jl sync-auth-key
    ```
 
-### Step 3: Start the Remote Ingress Mesh
-Run the task runner command:
+### Step 3: Join Host Tailnet & Start the Remote Ingress Mesh
+
+> [!NOTE]
+> **`jl init-tailscale` vs. `jl up-remote`:** `jl up-remote` starts isolated Podman **sidecar** containers (`local-tailscale-*`) using the in-memory SOPS auth key (`tagged-devices`). It does **not** start host `tailscaled` or configure MagicDNS (`*.ts.net`) for host commands like `ssh`. Run `jl init-tailscale` once per machine (also offered interactively by `./bootstrap.sh` as `[Y/n]`) to enable host `tailscaled` and sign in via browser as your user (`autogroup:member`, so Tailscale SSH works with default ACLs). For headless servers, pass `./scripts/init-tailscale.sh --tagged`.
+
 ```bash
-jl up-remote
+jl init-tailscale   # Enable host tailscaled & MagicDNS (*.ts.net) for ssh
+jl up-remote        # Start dedicated containerized HTTPS endpoints (port 443)
 ```
 
 All dedicated Tailscale containers will spin up, authenticate with your in-memory auth key, request official Let's Encrypt TLS certificates, and start routing.
@@ -347,6 +350,30 @@ jl test-remote
 5. **Tailscale Serve Schema**: Asserts that Port 80 uses `"HTTP": true` (avoiding schema-drop bugs), Port 80 has an active 301 permanent redirect, Port 443 has `"HTTPS": true`, and Port 443 forwards to the correct internal proxy targets.
 6. **Backend Services Health**: Verifies that `traefik-ingress`, `bentopdf`, `local-postgres`, `local-ubooquity`, and `local-plex` are running.
 
+---
 
+## 🩺 Troubleshooting
+
+### `ssh <host>.komodo-sole.ts.net`: `Name or service not known`
+Host `tailscaled.service` is likely inactive (having `jl up-remote` sidecars running is not enough for host DNS). Run:
+```bash
+jl init-tailscale
+```
+Verify with `tailscale status` and `getent hosts <host>.komodo-sole.ts.net`.
+
+### Arch / CachyOS: `systemd-resolved and NetworkManager are wired together incorrectly`
+If both services are active and `/etc/resolv.conf` is a regular file instead of a symlink to `/run/systemd/resolve/stub-resolv.conf`, `scripts/init-tailscale.sh` will flag it automatically. Fix with:
+```bash
+sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+sudo systemctl restart NetworkManager
+sudo systemctl restart tailscaled
+```
+
+### Renaming a Tailscale Host (e.g. `thinkpad-cachyos-x8664` → `thinkpad`)
+```bash
+sudo tailscale set --hostname=thinkpad
+# Optional: also update the Linux system hostname
+sudo hostnamectl set-hostname thinkpad
+```
 
 

@@ -1053,6 +1053,35 @@ EOF
     "$SCRIPT_DIR/scripts/sync-tailscale-key.sh" || true
   fi
 
+  # 7.9.5. Optionally initialize host Tailscale (enable tailscaled & browser login as user)
+  if command -v tailscale >/dev/null 2>&1 && [ -x "$SCRIPT_DIR/scripts/init-tailscale.sh" ]; then
+    if ! tailscale status >/dev/null 2>&1; then
+      if [ -t 0 ] || [ -e /dev/tty ]; then
+        echo ""
+        echo "==> 🌐 Host Tailscale Setup..."
+        echo "    Host Tailscale is not connected yet (required for MagicDNS *.ts.net & ssh)."
+        echo "    Signs in via browser so this laptop joins as your user (autogroup:member)."
+        echo -n "    Enable tailscaled and join your Tailnet now? [Y/n]: "
+        JOIN_TS_ANS=""
+        if [ -e /dev/tty ]; then
+          read -r JOIN_TS_ANS < /dev/tty 2>/dev/null || true
+        elif [ -t 0 ]; then
+          read -r JOIN_TS_ANS 2>/dev/null || true
+        fi
+        case "${JOIN_TS_ANS:-Y}" in
+          [nN]|[nN][oO])
+            echo "    ℹ️  Skipped Tailscale host setup. Run 'jl init-tailscale' anytime later."
+            ;;
+          *)
+            "$SCRIPT_DIR/scripts/init-tailscale.sh" || true
+            ;;
+        esac
+      else
+        echo "ℹ️  Host Tailscale is not connected yet. Run 'jl init-tailscale' when ready."
+      fi
+    fi
+  fi
+
   # 7.10. Install optional post-switch tools (Herdr AI agent supervisor)
   if [ "$INSTALL_HERDR" = true ]; then
     install_herdr || true
