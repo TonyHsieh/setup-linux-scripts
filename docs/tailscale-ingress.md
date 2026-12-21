@@ -333,6 +333,37 @@ flowchart TD
 
 ---
 
+## 🤖 Hermes Webapp & Mobile Access over Tailscale Serve
+
+Unlike containerized services that use dedicated Tailscale sidecars (`chat-envy`, `books-envy`, etc.), **Hermes Agent** runs natively as a user systemd service (`hermes-gateway.service`) on the host. Its built-in Webapp (`hermes webapp`, port `9120`) is exposed privately to your Tailnet using host-level **Tailscale Serve** (`https://<machine>.komodo-sole.ts.net`, e.g. `https://envy.komodo-sole.ts.net`).
+
+### Why This Replaced Telegram
+Telegram polling (`TELEGRAM_BOT_TOKEN` in `~/.hermes/.env`) was intentionally disabled in favor of Tailscale Serve + `hermes webapp` / Hermes Mobile App:
+- **Zero Third-Party Cloud Transit**: Telegram bot traffic is not end-to-end encrypted and routes prompts/tool outputs through Telegram's servers. Tailscale Serve keeps all traffic strictly inside your encrypted WireGuard Tailnet.
+- **Defense in Depth**: `hermes-gateway` binds strictly to `127.0.0.1:9120` (zero `0.0.0.0` or public ports), Tailscale enforces Tailnet device identity and TLS, and Hermes enforces an application-level password gate (`hermes webapp password`) whenever `webapp.public_url` is configured.
+- **Full Native Workspace**: Supports the official Hermes Mobile App and mobile/desktop browsers with synced sessions, memories, skills, kanban boards, and approvals.
+
+### Commands (on `envy`)
+```bash
+# 1. (One-time) Allow your user to manage Tailscale Serve without sudo
+sudo tailscale set --operator="$USER"
+
+# 2. Publish loopback Hermes Webapp privately on Tailnet HTTPS :443
+sudo tailscale serve --bg http://127.0.0.1:9120
+
+# 3. Verify active Tailscale Serve route (and confirm Funnel is off)
+tailscale serve status
+tailscale funnel status
+
+# 4. Disable the route if ever needed
+tailscale serve --https=443 off
+```
+
+> [!NOTE]
+> **Cross-References**: See **[`docs/opencode-hermes-guide.md`](opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)** for the `~/.hermes/config.yaml` and `hermes webapp password` configuration steps, and **[`README.md`](../README.md#-5-terminal-ai-agents--mcp-tooling)** for the top-level overview.
+
+---
+
 ## 🧪 Automated Ingress & Security Regression Suite (`jl test-remote`)
 
 To ensure that adding new services, rotating auth keys, or deploying across new machines never breaks existing security or networking invariants, an automated regression suite is maintained at `scripts/test-tailscale-ingress.sh`.

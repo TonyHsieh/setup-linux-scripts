@@ -646,7 +646,7 @@ git pull && jl sync-auth-key && jl init-tailscale && jl up-remote
 
 > [!TIP]
 > * **Tailscale & SOPS Deep Dive (What & Why)**: **[docs/tailscale-auth-key-rotator.md](docs/tailscale-auth-key-rotator.md)** (envelope encryption, GitHub Actions rotation, and [new-machine onboarding](docs/tailscale-auth-key-rotator.md#-step-by-step-onboarding-a-brand-new-machine)).
-> * **Remote HTTPS Endpoints & Sidecars**: **[docs/tailscale-ingress.md](docs/tailscale-ingress.md)** (Port 443 MagicDNS routing and `TS_MACHINE_ID`).
+> * **Remote HTTPS Endpoints, Sidecars & Hermes Webapp**: **[docs/tailscale-ingress.md](docs/tailscale-ingress.md)** (Port 443 MagicDNS routing, `TS_MACHINE_ID`, and [Hermes Webapp over Tailscale Serve](docs/tailscale-ingress.md#-hermes-webapp--mobile-access-over-tailscale-serve)).
 > * **Zero-Trust SSH & Remote Desktop**: **[docs/tailscale-ssh.md](docs/tailscale-ssh.md)** (`jl up-ssh`) and **[docs/remote-desktop.md](docs/remote-desktop.md)** (`jl up-desktop`).
 > * **Local Services, Ollama & Qwen4 (`llama.cpp` CUDA)**: **[docs/local-services.md](docs/local-services.md)**, **[docs/ollama-guide.md](docs/ollama-guide.md)**, and **[Hybrid CPU/GPU MoE Guide (Qwen4-35B-A3B)](docs/ollama-guide.md#-9-hybrid-cpugpu-moe-inference-via-llamacpp-qwen4-35b-a3b)**.
 
@@ -666,6 +666,7 @@ Modern AI developer agents and supervisors are provisioned and pre-configured ou
   - Pre-configured with containerized on-demand **Playwright MCP**.
 * **[Hermes Agent](https://nousresearch.com/)** (`hermes` / shorthand `ha`): Autonomous research and development agent by Nous Research.
   - Pre-configured with containerized on-demand **Playwright MCP**.
+  - **Remote Web & Mobile Access**: Exposed privately over Tailscale Serve (`https://envy.komodo-sole.ts.net` $\rightarrow$ `127.0.0.1:9120`) with password auth (`hermes webapp password`). Telegram polling was intentionally disabled in `~/.hermes/.env` so prompts and tool outputs stay 100% inside the private WireGuard Tailnet instead of transiting Telegram's cloud servers. See **[docs/opencode-hermes-guide.md](docs/opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)** and **[docs/tailscale-ingress.md](docs/tailscale-ingress.md#-hermes-webapp--mobile-access-over-tailscale-serve)**.
 * **[Google Antigravity CLI](https://antigravity.google.com)** (`agy`): Deep reasoning and Google Cloud orchestration tool.
 
 ### Testing Playwright MCP

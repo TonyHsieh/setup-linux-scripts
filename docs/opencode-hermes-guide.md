@@ -296,6 +296,73 @@ Hermes Agent natively includes a durable, SQLite-backed task board (`~/.hermes/k
 > - **[`docs/agent-sandbox-k8s-roadmap.md`](agent-sandbox-k8s-roadmap.md)** — GitOps & Kubernetes Production Runway
 > - **[`docs/herdr-guide.md`](herdr-guide.md)** — Herdr Multi-Agent Supervisor Guide
 
+### 5.4 Remote Web & Mobile Access (`hermes webapp` over Tailscale Serve)
+
+Instead of routing remote mobile/web prompts through third-party messaging clouds, Hermes Agent v1.0+ serves a full workspace UI (`hermes webapp`, replacing the deprecated `hermes dashboard`) over **loopback (`127.0.0.1:9120`)**, exposed privately to your Tailnet via host-level **Tailscale Serve**.
+
+```mermaid
+flowchart LR
+    Client["📱 Hermes Mobile App / Browser\n(iPhone, Tablet, Laptop)"]
+    Mesh["🔒 Tailscale WireGuard Mesh\n(https://envy.komodo-sole.ts.net)"]
+    Serve["Host tailscaled\n(tailscale serve :443 -> 127.0.0.1:9120)"]
+    Gateway["🤖 hermes-gateway.service\n(127.0.0.1:9120 + password auth gate)"]
+
+    Client -->|"Encrypted Tailnet HTTPS"| Mesh
+    Mesh --> Serve
+    Serve -->|"Loopback only"| Gateway
+```
+
+#### Why Telegram Polling Was Disabled
+Previously, `hermes-gateway.service` was configured with Telegram long-polling (`TELEGRAM_BOT_TOKEN` in `~/.hermes/.env`, locked to `TELEGRAM_ALLOWED_USERS`). Although outbound polling opens no inbound host ports, it was **intentionally disabled** (by commenting out `TELEGRAM_BOT_TOKEN` in `~/.hermes/.env`) for three reasons:
+1. **Cloud Privacy Boundary**: Telegram bots are not end-to-end encrypted; every prompt, shell output, and code snippet transits Telegram's cloud servers.
+2. **Account/Token Blast Radius**: Access depended on Telegram account and bot-token security rather than WireGuard device identity on your private Tailnet.
+3. **Richer Native UX**: `hermes webapp` + the official Hermes Mobile App expose synced sessions, memories, skills, kanban boards, tool approvals, and voice directly against `envy`.
+
+#### Setup on `envy`
+1. **Disable Telegram** by commenting out `TELEGRAM_BOT_TOKEN` in `~/.hermes/.env`.
+2. **Enable loopback Webapp** in `~/.hermes/config.yaml`:
+   ```yaml
+   webapp:
+     enabled: true
+     host: 127.0.0.1
+     port: 9120
+     public_url: https://envy.komodo-sole.ts.net
+   ```
+3. **Configure the mandatory auth gate** (Hermes v1.0.3 refuses to bind when `webapp.public_url` is set without an auth provider):
+   ```bash
+   hermes webapp password
+   hermes gateway restart
+   ```
+4. **Publish privately to your Tailnet** via Tailscale Serve (zero public internet exposure):
+   ```bash
+   # Optional one-time setup so tailscale serve works without sudo:
+   sudo tailscale set --operator="$USER"
+
+   # Proxy Tailnet HTTPS :443 -> loopback 127.0.0.1:9120
+   sudo tailscale serve --bg http://127.0.0.1:9120
+   ```
+5. **Nix `HERMES_WEBAPP_DIST` systemd drop-in** (required when installed via `numtide/llm-agents.nix`):
+   `hermes gateway install` persists `HERMES_TUI_DIR` into `~/.config/systemd/user/hermes-gateway.service` but omits `HERMES_WEBAPP_DIST` and `HERMES_WEB_DIST`, causing `hermes webapp --status` to report `The Webapp is not built`. Add a systemd user drop-in at `~/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf` (and re-run this after `jl update-agents` if the `hermes-frontend` `/nix/store` hash changes):
+   ```bash
+   mkdir -p ~/.config/systemd/user/hermes-gateway.service.d
+   {
+     echo "[Service]"
+     grep -E '^export HERMES_(WEBAPP|WEB)_DIST=' ~/.nix-profile/bin/hermes \
+       | sed -E "s/^export ([^=]+)='(.*)'/Environment=\"\1=\2\"/"
+   } > ~/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf
+   systemctl --user daemon-reload && hermes -p default gateway restart
+   ```
+6. **Verify**:
+   ```bash
+   hermes webapp --status
+   tailscale serve status
+   ss -tulpn | grep 9120   # Should bind 127.0.0.1:9120 only (never 0.0.0.0)
+   ```
+   > **Note when testing from `envy` itself**: Because `traefik-ingress` binds `*:443` for `*.localhost`, curling `https://envy.komodo-sole.ts.net` *locally on `envy`* hairpins via `lo` to Traefik's `mkcert` cert. Use `http://127.0.0.1:9120` on `envy` itself, and `https://envy.komodo-sole.ts.net` from remote Tailnet devices (`iphone194`, `tonys-tab-s9-fe`, `asus-wsl`, etc.).
+
+> [!NOTE]
+> **Cross-References**: See **[`docs/tailscale-ingress.md`](tailscale-ingress.md#-hermes-webapp--mobile-access-over-tailscale-serve)** for the Tailscale Serve networking and security details, and **[`README.md`](../README.md#-5-terminal-ai-agents--mcp-tooling)** for the top-level AI agent overview.
+
 ---
 
 ## 📌 6. Quick Reference & Command Cheatsheet
@@ -306,6 +373,7 @@ Hermes Agent natively includes a durable, SQLite-backed task board (`~/.hermes/k
 | **Session Lifetime** | Workspace-scoped interactive session | Persistent 24/7 background agent |
 | **Launch Command** | `opencode` (or `oc`) | `hermes` (or `ha`) |
 | **Interactive TUI** | Yes (`oc`) | Yes (`hermes tui`) |
+| **Remote Web / Mobile UI** | N/A | `hermes webapp` via Tailscale Serve (`https://envy.komodo-sole.ts.net`) |
 | **Isolated Sandbox (L2)** | `jl agent-sandbox opencode` | `jl agent-sandbox hermes` |
 | **Container Sandbox (L3)** | `jl agent-container opencode` | `jl agent-container hermes` |
 | **Kanban Board** | N/A | `jl kanban-board` |
