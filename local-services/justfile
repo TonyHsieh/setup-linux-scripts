@@ -892,19 +892,19 @@ agent-sandbox AGENT BRANCH="agent/task":
     echo "• To run manually in terminal:       cd $WORKTREE_PATH && devenv shell -- {{AGENT}}"
     echo "======================================================================"
 
-# Build the hermetic Nix agent sandbox OCI container image and load into Podman
-build-agent-image:
+# Build the hermetic Nix agent sandbox OCI container image and load into Podman/Docker
+build-agent-image: check-runtime
     #!/usr/bin/env bash
     ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
     echo "==> 🐳 Building declarative agent-sandbox OCI image via Nix..."
     nix build "$ROOT_DIR#agent-sandbox-image" -o "$ROOT_DIR/result-agent-image"
-    echo "==> 📥 Loading image into rootless Podman..."
-    podman load -i "$ROOT_DIR/result-agent-image"
+    echo "==> 📥 Loading image into {{CONTAINER_CMD}}..."
+    {{CONTAINER_CMD}} load -i "$ROOT_DIR/result-agent-image"
     rm -f "$ROOT_DIR/result-agent-image"
-    echo "✅ Image 'localhost/agent-sandbox:latest' successfully loaded into Podman!"
+    echo "✅ Image 'localhost/agent-sandbox:latest' successfully loaded into {{CONTAINER_CMD}}!"
 
-# Run an agent inside a fully isolated rootless Podman container (Layer 3 boundary)
-agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc":
+# Run an agent inside a fully isolated rootless container (Layer 3 boundary)
+agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc": check-runtime
     #!/usr/bin/env bash
     ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
     WORKTREE_PATH="$ROOT_DIR/.worktrees/{{BRANCH}}"
@@ -917,7 +917,7 @@ agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc":
     # 1. Resolve OCI Runtime (gVisor runsc vs standard runc)
     RUNTIME_ARG=""
     if [ "{{RUNTIME}}" = "gvisor" ] || [ "{{RUNTIME}}" = "runsc" ]; then
-        if command -v runsc >/dev/null 2>&1 || podman info 2>/dev/null | grep -qi "runsc"; then
+        if command -v runsc >/dev/null 2>&1 || {{CONTAINER_CMD}} info 2>/dev/null | grep -qi "runsc"; then
             RUNTIME_ARG="--runtime=runsc"
             echo "==> 🛡️ gVisor user-space kernel active (runsc)!"
         else
@@ -929,15 +929,38 @@ agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc":
     NET_ARGS=()
     ENV_ARGS=()
     if [ "{{MODE}}" = "local" ]; then
-        echo "==> 🔒 STRICTLY-LOCAL AIR-GAPPED MODE: Public internet egress is disabled."
-        NET_ARGS=(--network=local-mesh --dns=127.0.0.1)
-        ENV_ARGS=(
-            -e "OPENAI_BASE_URL=http://local-ollama:11434/v1"
-            -e "OPENAI_API_KEY=ollama"
-        )
+        echo "==> 🔒 STRICTLY-LOCAL AIR-GAPPED MODE: Public internet egress is disabled (internal network: agent-airgap)."
+        if ! {{CONTAINER_CMD}} network inspect agent-airgap >/dev/null 2>&1; then
+            {{CONTAINER_CMD}} network create --internal agent-airgap >/dev/null
+        fi
+        NET_ARGS=(--network=agent-airgap)
+        if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then
+            STRATA_KEY="${STRATA_API_KEY:-$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tail -n1 | tr -d '\r\n' || true)}"
+            echo "==> ⚡ Routing air-gapped inference to local-strata (http://local-strata:8080/v1)"
+            ENV_ARGS=(
+                -e "OPENAI_BASE_URL=http://local-strata:8080/v1"
+                -e "OPENAI_API_KEY=${STRATA_KEY:-strata}"
+            )
+        elif {{CONTAINER_CMD}} ps -q -f name=local-llama-cpp 2>/dev/null | grep -q .; then
+            echo "==> 🧠 Routing air-gapped inference to local-llama-cpp (http://local-llama-cpp:8080/v1)"
+            ENV_ARGS=(
+                -e "OPENAI_BASE_URL=http://local-llama-cpp:8080/v1"
+                -e "OPENAI_API_KEY=llama-cpp"
+            )
+        else
+            echo "==> 🦙 Routing air-gapped inference to local-ollama (http://local-ollama:11434/v1)"
+            ENV_ARGS=(
+                -e "OPENAI_BASE_URL=http://local-ollama:11434/v1"
+                -e "OPENAI_API_KEY=ollama"
+            )
+        fi
     else
         echo "==> 🌐 CLOUD-EGRESS MODE: Outbound HTTPS permitted for LLM API calls."
-        NET_ARGS=(--network=local-mesh)
+        if {{CONTAINER_CMD}} network inspect local-services_local-mesh >/dev/null 2>&1; then
+            NET_ARGS=(--network=local-services_local-mesh)
+        elif {{CONTAINER_CMD}} network inspect local-mesh >/dev/null 2>&1; then
+            NET_ARGS=(--network=local-mesh)
+        fi
         # Pass through specific scoped API keys without exposing host disk/secrets
         [ -n "${GEMINI_API_KEY:-}" ] && ENV_ARGS+=(-e "GEMINI_API_KEY=$GEMINI_API_KEY")
         [ -n "${ANTHROPIC_API_KEY:-}" ] && ENV_ARGS+=(-e "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY")
@@ -950,7 +973,7 @@ agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc":
     mkdir -p "$KANBAN_DIR"
 
     echo "==> 🚀 Spawning {{AGENT}} in isolated container ($WORKTREE_PATH -> /workspace)..."
-    podman run --rm -it \
+    {{CONTAINER_CMD}} run --rm -it \
         "${NET_ARGS[@]}" \
         $RUNTIME_ARG \
         --name "agent-{{AGENT}}-$(date +%s | tail -c 5)" \

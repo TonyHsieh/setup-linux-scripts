@@ -1,6 +1,10 @@
 networks:
   local-mesh:
     driver: bridge
+  agent-airgap:
+    name: agent-airgap
+    driver: bridge
+    internal: true
 
 services:
   # 🚦 Traefik v3 Ingress Reverse Proxy
@@ -86,6 +90,7 @@ services:
       - ollama-models:/root/.ollama
     networks:
       - local-mesh
+      - agent-airgap
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.ollama.rule=Host(`ollama.localhost`)"
@@ -159,6 +164,7 @@ services:
       - "0"
     networks:
       - local-mesh
+      - agent-airgap
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.llama.rule=Host(`llama.localhost`)"
@@ -206,6 +212,7 @@ services:
     stop_grace_period: 2m
     networks:
       - local-mesh
+      - agent-airgap
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.strata.rule=Host(`strata.localhost`)"
