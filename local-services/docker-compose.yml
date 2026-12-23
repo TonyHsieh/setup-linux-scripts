@@ -113,6 +113,7 @@ services:
       - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/cache"
       - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
       - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
+    stop_grace_period: 60s
     command:
       - "-hf"
       - "${LLAMA_HF_REPO:-unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS}"
@@ -171,7 +172,7 @@ services:
   strata:
     image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:latest-cuda13}
     container_name: local-strata
-    restart: unless-stopped
+    restart: "no"
     profiles: ["strata"]
     devices:
       - /dev/dxg:/dev/dxg
@@ -186,6 +187,7 @@ services:
       - VISION=${STRATA_VISION:-off}
       - DRAFTING=${STRATA_DRAFTING:-auto}
       - TUNE=${STRATA_TUNE:-skip}
+      - STRATA_SET=${STRATA_SET:-STRATA_ARENA_PIN_GIB=8 STRATA_PIN_BY_NEED=1 STRATA_PIN_RESERVE_MIB=2048}
       - API_KEY=${STRATA_API_KEY:-}
       - HF_TOKEN=${HF_TOKEN:-}
     ports:
@@ -194,6 +196,7 @@ services:
       - strata-data:/data
       - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/llama-cache:ro"
       - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/lib/nvidia-smi:/usr/local/bin/nvidia-smi:ro
       - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
     ulimits:
       memlock:

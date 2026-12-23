@@ -17,6 +17,13 @@ description: >-
 
 # Local Services Operations & Conventions
 
+## 0. Syncing `local-services/` Edits (`jl switch`)
+
+`~/.local/share/local-services/{docker-compose.yml,justfile}` are read-only Home
+Manager symlinks into `/nix/store`. Any edits to `local-services/` in the repo (or
+`git pull` on another laptop) will **not** be seen by `jl` until `jl switch` is run
+(test uncommitted edits directly via `just -f local-services/justfile <recipe>`).
+
 ## 1. Traefik Ingress Invariant (`local-services/justfile`)
 
 Every `up-*` recipe in `local-services/justfile` that exposes a `https://<app>.localhost`
@@ -82,15 +89,26 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **API Keys (No Secrets in Git):** Leave `API_KEY` empty in `docker-compose.yml` so
   Strata auto-generates and persists a key in `strata-data:/data`. Retrieve it with
   `jl strata-key` (`podman exec local-strata strata launch --show-key --preset docker`).
-- **Container & Driver Settings:** Keep `ulimits.memlock: -1`, `shm_size: 2gb`, and
-  `stop_grace_period: 2m` (prevents exit 137 during model unload). Use `:latest-cuda13`
-  when host NVIDIA driver ≥ 580 (`nvidia-smi`), `:latest-cuda12` otherwise.
+- **Container & Driver Settings (WSL2 Critical):** Keep `ulimits.memlock: -1`,
+  `shm_size: 2gb`, `stop_grace_period: 2m` (prevents exit 137), and `restart: "no"`.
+  Use `:latest-cuda13` when host NVIDIA driver ≥ 580 (`nvidia-smi`), `:latest-cuda12`
+  otherwise. On WSL2 rootless Podman, you **must** also:
+  1. Bind-mount `/usr/lib/wsl/lib/nvidia-smi:/usr/local/bin/nvidia-smi:ro` (Strata's GPU
+     probe invokes `nvidia-smi` from `PATH`).
+  2. Set `STRATA_SET="STRATA_ARENA_PIN_GIB=8 STRATA_PIN_BY_NEED=1 STRATA_PIN_RESERVE_MIB=2048"`
+     so `cudaHostRegister` doesn't exhaust WSL2's WDDM pinned-memory pool and trigger
+     false `cudaMemGetInfo error 2` / `0.00 GiB free VRAM` crashes.
+- **Open WebUI Wiring:** Use `jl up-strata-webui` to sync `http://local-strata:8080/v1`
+  and Strata's live bearer key into `/app/backend/data/webui.db` (`config` table uses
+  columns `key`, `value`).
 
 ## 5. Benchmarking Local MoE Engines (`jl bench-llm`)
 
 - Use `jl bench-llm` (`scripts/bench-llm.py`, Python stdlib only) to compare
-  `local-llama-cpp` vs. `local-strata` on `http://127.0.0.1:8080/v1` (auto-fetches
-  Strata's bearer key when `local-strata` is active).
+  `local-llama-cpp` vs. `local-strata` on `http://127.0.0.1:8080/v1` (always overrides
+  global `OPENAI_API_KEY` with Strata's bearer key when `local-strata` is running, so
+  `~/.bashrc.local`'s `OPENAI_API_KEY=ollama` doesn't cause HTTP 401). Also works against
+  Ollama on weaker laptops via `--url http://localhost:11434/v1 --model <name>`.
 - Always discard Run #1 (cold disk + cold MoE VRAM cache warmup), average warm runs,
   and test both short (~100 tok) and long (~4K tok) prompts with `temperature: 0`.
 - Watch `nvidia-smi`: on WSL2, hitting ≥95% VRAM silently spills into Windows shared

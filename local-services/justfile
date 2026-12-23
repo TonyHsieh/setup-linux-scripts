@@ -153,13 +153,20 @@ llm-test:
     @echo "==> Checking Ollama OpenAI-compatible endpoint (http://localhost:11434/v1/models)..."
     @curl -sf http://localhost:11434/v1/models | jq . || (echo "⚠️ Ollama API unreachable. Start it with 'jl up-llm'." && exit 1)
 
-# Display recommended models for OpenCode and Hermes with pull syntax
+# Display recommended models for OpenCode, Hermes, and weaker/CPU-only laptops
 llm-models:
-    @echo "🦙 Recommended Local Models for OpenCode & Hermes:"
-    @echo "   • jl llm-pull qwen2.5-coder:7b     (Best 7B coding model, tool calling support)"
-    @echo "   • jl llm-pull qwen2.5-coder:1.5b   (Ultra-lightweight, blazingly fast on CPU)"
-    @echo "   • jl llm-pull llama3.2:3b          (General instruction following & summaries)"
-    @echo "   • jl llm-pull deepseek-r1:7b       (Reasoning and step-by-step logic)"
+    @echo "🦙 Recommended Local Models (Ollama — CPU & Low-VRAM Laptops):"
+    @echo "   • Ultra-light (8 GB RAM / CPU-only, e.g. HP ENVY):"
+    @echo "       jl llm-pull hf.co/prism-ml/Ternary-Bonsai-2-2B-gguf:Q2_0     (0.55 GB, ternary 2B)"
+    @echo "       jl llm-pull hf.co/prism-ml/Ternary-Bonsai-2-4B-gguf:Q2_0     (1.21 GB, ternary 4B)"
+    @echo "       jl llm-pull qwen2.5-coder:1.5b                               (1.0 GB, fast CPU coding)"
+    @echo "       jl llm-pull llama3.2:3b                                      (2.0 GB, general chat)"
+    @echo "   • Mid-tier (16 GB RAM / integrated GPU or small dGPU):"
+    @echo "       jl llm-pull hf.co/prism-ml/Ternary-Bonsai-2-9B-gguf:Q2_0     (2.56 GB, ternary 9B)"
+    @echo "       jl llm-pull qwen2.5-coder:7b                                 (4.7 GB, coding + tools)"
+    @echo "       jl llm-pull gemma4                                           (general + vision)"
+    @echo "       jl llm-pull hf.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF:Q2_0  (7.67 GB, 27B reasoning)"
+    @echo "   • Benchmark any Ollama model: jl bench-llm --url http://localhost:11434/v1 --model <name>"
 
 # --- 💬 Open WebUI Tasks ---
 # Start Open WebUI and Ollama (https://chat.localhost)
@@ -202,9 +209,9 @@ up-qwen4 preset="32k": check-runtime
     esac; \
     echo "==> Starting Qwen4-35B-A3B (preset={{preset}}, ctx=${CTX}, kv=${KV}, moe_cache=${MOE_CACHE}MiB) via {{COMPOSE_CMD}}..."; \
     LLAMA_CTX_SIZE="$CTX" LLAMA_KV_CACHE_TYPE="$KV" LLAMA_MOE_CACHE_MIB="$MOE_CACHE" \
-        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 up -d --force-recreate llama-cpp; \
-    echo "👉 llama.cpp UI:  http://127.0.0.1:8080  (or https://llama.localhost)"; \
-    echo "👉 OpenAI API:    http://127.0.0.1:8080/v1  (OpenCode: llama-cpp/qwen4-local)"; \
+        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 up -d --force-recreate llama-cpp && \
+    echo "👉 llama.cpp UI:  http://127.0.0.1:8080  (or https://llama.localhost)" && \
+    echo "👉 OpenAI API:    http://127.0.0.1:8080/v1  (OpenCode: llama-cpp/qwen4-local)" && \
     echo "👉 Watch download/load progress: jl qwen4-logs"
 
 # Start Qwen4 with 32K context + f16 KV cache (~6.5 GiB VRAM)
@@ -306,6 +313,31 @@ down-strata: check-runtime
     @echo "==> Stopping local-strata..."
     {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata stop strata
 
+# Start Strata + Open WebUI (https://chat.localhost) and wire Strata's API endpoint/key into webui.db
+up-strata-webui preset="32k": check-runtime
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then
+        just -f {{justfile()}} up-strata {{preset}}
+    else
+        just -f {{justfile()}} ensure-traefik
+    fi
+    echo "==> Starting Open WebUI (connected to local-strata)..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile webui up -d open-webui
+    KEY="$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tail -n1 | tr -d '\r\n' || true)"
+    if [ -n "$KEY" ]; then
+        for i in $(seq 1 15); do
+            if {{CONTAINER_CMD}} exec local-open-webui test -f /app/backend/data/webui.db 2>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+        echo "==> Syncing Open WebUI OpenAI connection -> http://local-strata:8080/v1..."
+        {{CONTAINER_CMD}} exec -e STRATA_KEY="$KEY" local-open-webui python3 -c "import json, os, sqlite3; c=sqlite3.connect('/app/backend/data/webui.db'); c.execute(\"UPDATE config SET value=? WHERE key='openai.api_base_urls'\", (json.dumps(['http://local-strata:8080/v1']),)); c.execute(\"UPDATE config SET value=? WHERE key='openai.api_keys'\", (json.dumps([os.environ['STRATA_KEY']]),)); c.commit()"
+        {{CONTAINER_CMD}} restart local-open-webui >/dev/null 2>&1 || true
+    fi
+    echo "👉 Open WebUI is available at https://chat.localhost (select model: qwen4-35b-a3b-ud-iq4_xs)"
+
 # Print Strata's auto-generated (or configured) API key
 strata-key: check-runtime
     @{{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker
@@ -343,9 +375,9 @@ bench-llm *ARGS:
         echo "⚠️ scripts/bench-llm.py not found." >&2
         exit 1
     fi
-    # Auto-detect Strata bearer key if local-strata is running and OPENAI_API_KEY is unset
-    if [ -z "${OPENAI_API_KEY:-}" ] && {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then
-        STRATA_KEY="$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tail -n1 | tr -d '\r\n' || true)"
+    # Auto-detect Strata bearer key when local-strata is running (overrides global OPENAI_API_KEY=ollama from ~/.bashrc.local)
+    if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then
+        STRATA_KEY="${STRATA_API_KEY:-$({{CONTAINER_CMD}} exec local-strata strata launch --show-key --preset docker 2>/dev/null | tail -n1 | tr -d '\r\n' || true)}"
         if [ -n "$STRATA_KEY" ]; then
             export OPENAI_API_KEY="$STRATA_KEY"
         fi
