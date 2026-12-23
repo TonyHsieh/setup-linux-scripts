@@ -5,6 +5,8 @@
 
 COMPOSE_CMD := if `command -v podman >/dev/null 2>&1 && echo 1 || echo 0` == "1" { "podman compose" } else if `command -v docker >/dev/null 2>&1 && echo 1 || echo 0` == "1" { "docker compose" } else { "none" }
 CONTAINER_CMD := if `command -v podman >/dev/null 2>&1 && echo 1 || echo 0` == "1" { "podman" } else if `command -v docker >/dev/null 2>&1 && echo 1 || echo 0` == "1" { "docker" } else { "none" }
+IS_WSL := `grep -qi microsoft /proc/version 2>/dev/null && echo 1 || echo 0`
+COMPOSE_GPU_FILES := if IS_WSL == "1" { "-f " + justfile_directory() + "/docker-compose.yml -f " + justfile_directory() + "/docker-compose.wsl.yml" } else { "-f " + justfile_directory() + "/docker-compose.yml" }
 
 export LOCAL_SERVICES_DIR := justfile_directory()
 export COMPOSE_PROJECT_NAME := "local-services"
@@ -196,7 +198,7 @@ up-qwen4 preset="32k": check-runtime
     fi
     @if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then \
         echo "==> Stopping local-strata so llama.cpp gets exclusive 8GB RTX 4070 VRAM & port 8080..."; \
-        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata stop strata; \
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile strata stop strata; \
     fi
     @just -f {{justfile()}} ensure-traefik
     @mkdir -p "$LLAMA_CACHE_DIR"
@@ -209,7 +211,7 @@ up-qwen4 preset="32k": check-runtime
     esac; \
     echo "==> Starting Qwen4-35B-A3B (preset={{preset}}, ctx=${CTX}, kv=${KV}, moe_cache=${MOE_CACHE}MiB) via {{COMPOSE_CMD}}..."; \
     LLAMA_CTX_SIZE="$CTX" LLAMA_KV_CACHE_TYPE="$KV" LLAMA_MOE_CACHE_MIB="$MOE_CACHE" \
-        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 up -d --force-recreate llama-cpp && \
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile qwen4 up -d --force-recreate llama-cpp && \
     echo "👉 llama.cpp UI:  http://127.0.0.1:8080  (or https://llama.localhost)" && \
     echo "👉 OpenAI API:    http://127.0.0.1:8080/v1  (OpenCode: llama-cpp/qwen4-local)" && \
     echo "👉 Watch download/load progress: jl qwen4-logs"
@@ -236,7 +238,7 @@ up-qwen4-webui preset="32k":
 # Stop Qwen4 / llama.cpp CUDA server
 down-qwen4: check-runtime
     @echo "==> Stopping local-llama-cpp..."
-    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 stop llama-cpp
+    {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile qwen4 stop llama-cpp
 
 # Check Qwen4 / llama.cpp health and loaded models
 qwen4-status:
@@ -266,7 +268,7 @@ up-strata preset="32k": check-runtime
     fi
     if {{CONTAINER_CMD}} ps -q -f name=local-llama-cpp 2>/dev/null | grep -q .; then
         echo "==> Stopping local-llama-cpp so Strata gets exclusive 8GB RTX 4070 VRAM & port 8080..."
-        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile qwen4 stop llama-cpp
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile qwen4 stop llama-cpp
     fi
     just -f {{justfile()}} ensure-traefik
     mkdir -p "$LLAMA_CACHE_DIR"
@@ -302,7 +304,7 @@ up-strata preset="32k": check-runtime
 
     echo "==> Starting Strata (preset={{preset}}, model=${MODEL}, ctx=${CTX}, kv=${KV}) via {{COMPOSE_CMD}}..."
     STRATA_MODEL="$MODEL" STRATA_CONTEXT="$CTX" STRATA_KV="$KV" STRATA_MODEL_PATH="$MODEL_PATH_ARG" \
-        {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata up -d --force-recreate strata
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile strata up -d --force-recreate strata
     echo "👉 Strata OpenAI API:    http://127.0.0.1:8080/v1  (or https://strata.localhost)"
     echo "👉 Strata Anthropic API: http://127.0.0.1:8080     (Claude Code compatible)"
     echo "👉 Watch startup/load:   jl strata-logs"
@@ -311,7 +313,7 @@ up-strata preset="32k": check-runtime
 # Stop Strata CUDA MoE server (allows up to 2m for graceful VRAM unload)
 down-strata: check-runtime
     @echo "==> Stopping local-strata..."
-    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile strata stop strata
+    {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile strata stop strata
 
 # Start Strata + Open WebUI (https://chat.localhost) and wire Strata's API endpoint/key into webui.db
 up-strata-webui preset="32k": check-runtime
