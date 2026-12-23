@@ -832,68 +832,7 @@ The original procedural scripts and templates are archived under [`legacy/`](leg
 * **Automated Tailscale Auth Key Rotator**: Implemented serverless 90-day auth key rotation via GitHub Actions and scoped Tailscale OAuth (`keys:write`). Secrets are encrypted with multi-recipient SOPS for host SSH keys (`ssh-ed25519`) and master age keys.
 * **In-Memory Ephemeral Decryption**: Updated `jl up-remote` to decrypt `TS_AUTHKEY` on the fly directly into memory via SOPS, unsetting it immediately after container registration. Zero plaintext secrets are stored on disk.
 * **Port 80 $\rightarrow$ 443 301 Redirection**: Added native HTTP 301 permanent redirection on Port 80 across all Tailscale Serve sidecars, ensuring mobile browsers immediately upgrade unencrypted requests to HTTPS.
-* **Rootless Podman DNS Fallback**: Resolved2026-12-15 21:51:52  setup-linux-scripts   main  $
- ❯ jl update-agents
-==> 🔄 Surgically updating AI agent suite (numtide/llm-agents.nix)...
-warning: updating lock file "/home/thsieh/_Projects/setup-linux-scripts/flake.lock":
-• Updated input 'llm-agents':
-    'github:numtide/llm-agents.nix/92ed3c3' (2026-12-14)
-  → 'github:numtide/llm-agents.nix/c7319fc' (2026-12-16)
-==> Activating updated agents via Home Manager...
-warning: Git tree '/home/thsieh/_Projects/setup-linux-scripts' has uncommitted changes
-warning: Git tree '/home/thsieh/_Projects/setup-linux-scripts' has uncommitted changes
-warning: Git tree '/home/thsieh/_Projects/setup-linux-scripts' has uncommitted changes
-warning: Git tree '/home/thsieh/_Projects/setup-linux-scripts' has uncommitted changes
-trace: warning: You are using
-
-  Home Manager version 27.05 and
-  Nixpkgs version 26.11.
-
-Using mismatched versions is likely to cause errors and unexpected
-behavior. It is therefore highly recommended to use a release of Home
-Manager that corresponds with your chosen release of Nixpkgs.
-
-If you insist then you can disable this warning by adding
-
-  home.enableNixpkgsReleaseCheck = false;
-
-to your configuration.
-
-Starting Home Manager activation
-Activating checkFilesChanged
-Activating checkLinkTargets
-Activating writeBoundary
-Activating installPackages
-replacing old 'home-manager-path'
-installing 'home-manager-path'
-building '/nix/store/ybbz48a9vk8gd651ighf729gpavb0svi-user-environment.drv'...
-Activating linkGeneration
-Cleaning up orphan links from /home/thsieh
-Creating home file links in /home/thsieh
-Activating onFilesChange
-Activating reloadSystemd
-warning: Git tree '/home/thsieh/_Projects/setup-linux-scripts' has uncommitted changes
-trace: warning: You are using
-
-  Home Manager version 27.05 and
-  Nixpkgs version 26.11.
-
-Using mismatched versions is likely to cause errors and unexpected
-behavior. It is therefore highly recommended to use a release of Home
-Manager that corresponds with your chosen release of Nixpkgs.
-
-If you insist then you can disable this warning by adding
-
-  home.enableNixpkgsReleaseCheck = false;
-
-to your configuration.
-
-
-There are 427 unread and relevant news items.
-Read them by running the command "home-manager news".
-
-🎉 AI CLI agent suite successfully updated to latest upstream releases!
-[ble: elapsed 384.679s (CPU 4.1%)] jl update-agents Let's Encrypt ACME verification timeouts on `systemd-resolved` hosts by provisioning `~/.config/containers/containers.conf` with upstream fallback DNS (`1.1.1.1`, `8.8.8.8`).
+* **Rootless Podman DNS Fallback**: Resolved Let's Encrypt ACME verification timeouts on `systemd-resolved` hosts by provisioning `~/.config/containers/containers.conf` with upstream fallback DNS (`1.1.1.1`, `8.8.8.8`).
 * **Multi-Platform Matrix**: Documented platform differences (Arch/CachyOS vs WSL2 vs macOS) in [README.md](README.md) and [docs/tailscale-auth-key-rotator.md](docs/tailscale-auth-key-rotator.md).
 
 ---
