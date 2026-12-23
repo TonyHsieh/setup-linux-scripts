@@ -66,17 +66,7 @@ if [ ! -f "${ENV_FILE}" ]; then
   if [ -f "${XDG_ENV_FILE}" ]; then
     cp "${XDG_ENV_FILE}" "${ENV_FILE}"
   else
-    HOST_STRING="$(cat /etc/hostname 2>/dev/null || hostname 2>/dev/null || echo "")"
-    if [[ "$HOST_STRING" =~ [Ee][Nn][Vv][Yy] ]]; then
-      MACHINE_ID="envy"
-    elif [[ "$HOST_STRING" =~ [Aa][Ss][Uu][Ss] ]]; then
-      MACHINE_ID="asus"
-    elif [[ "$HOST_STRING" =~ [Aa][Rr][Cc][Hh] ]]; then
-      MACHINE_ID="arch"
-    else
-      MACHINE_ID="$(hostname -s 2>/dev/null | cut -d'-' -f1 | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')"
-      MACHINE_ID="${MACHINE_ID:-laptop}"
-    fi
+    MACHINE_ID="$(bash "${SCRIPT_DIR}/detect-machine-id.sh")"
     cat << EOF > "${ENV_FILE}"
 # Local Services Environment Configuration (Zero Secrets)
 TS_MACHINE_ID=${MACHINE_ID}
