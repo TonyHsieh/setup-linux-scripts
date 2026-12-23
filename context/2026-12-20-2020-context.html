@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Resumption Context — 2026-12-20 20:20</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-code: #0b1220;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .header-title h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-meta span strong { color: var(--accent-blue); font-weight: 500; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--accent-green);
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    section { margin-bottom: 2.25rem; }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    h2 .section-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.85rem;
+    }
+
+    .kv-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+      padding-bottom: 0.4rem;
+    }
+
+    .kv-list li:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-key { color: var(--text-secondary); }
+    .kv-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.92rem;
+    }
+
+    .alert-resolved { border-left-color: var(--accent-green); background: rgba(52, 211, 153, 0.07); }
+    .alert-info { border-left-color: var(--accent-blue); background: rgba(56, 189, 248, 0.07); }
+    .alert-warn { border-left-color: var(--accent-amber); background: rgba(251, 191, 36, 0.07); }
+
+    .alert-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .alert-resolved .alert-title { color: var(--accent-green); }
+    .alert-info .alert-title { color: var(--accent-blue); }
+    .alert-warn .alert-title { color: var(--accent-amber); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+
+    th, td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background: var(--bg-code);
+      color: var(--accent-blue);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      margin-top: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+    }
+
+    .badge-high { background: rgba(251, 113, 133, 0.16); color: var(--accent-rose); border: 1px solid rgba(251, 113, 133, 0.4); }
+    .badge-medium { background: rgba(251, 191, 36, 0.16); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-next { background: rgba(129, 140, 248, 0.18); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.45); }
+    .badge-ok { background: rgba(52, 211, 153, 0.14); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-warn { background: rgba(251, 191, 36, 0.14); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    .step-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .step-title { font-weight: 600; font-size: 1rem; color: #ffffff; }
+    .step-desc { font-size: 0.9rem; color: var(--text-secondary); }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div class="header-title">
+        <h1>ThinkPad CachyOS Onboarding: Git Identity, Host Tailscale &amp; MagicDNS</h1>
+        <div class="header-meta">
+          <span>Timestamp: <strong>2026-12-20 20:20 (PST)</strong></span>
+          <span>Host: <strong>thsieh@thinkpad</strong></span>
+          <span>OS: <strong>CachyOS Linux</strong></span>
+          <span>Branch: <strong>main @ 787bb0f (dirty)</strong></span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Host Tailscale &amp; SSH Working
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <section>
+      <h2><span class="section-num">01</span> System Overview &amp; Metrics Grid</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Workspace Environment</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Repository</span><span class="kv-val">setup-linux-scripts</span></li>
+            <li><span class="kv-key">Active Branch</span><span class="kv-val">main (origin synced @ 787bb0f)</span></li>
+            <li><span class="kv-key">Working Tree</span><span class="kv-val">6 modified, 1 untracked</span></li>
+            <li><span class="kv-key">Git Identity</span><span class="kv-val">TonyHsieh (~/.gitconfig)</span></li>
+            <li><span class="kv-key">Host Machine</span><span class="kv-val">thinkpad (100.106.34.71)</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Tailscale Host State</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Hostname</span><span class="kv-val">thinkpad.komodo-sole.ts.net</span></li>
+            <li><span class="kv-key">Owner Identity</span><span class="kv-val">TonyHsieh@ (autogroup:member)</span></li>
+            <li><span class="kv-key">DNS Health</span><span class="kv-val">Clean (zero warnings)</span></li>
+            <li><span class="kv-key">Peer SSH (envy)</span><span class="kv-val">idle (tx 58356 / rx 91820)</span></li>
+            <li><span class="kv-key">Sidecar Auth</span><span class="kv-val">Restarting (needs sync)</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Multi-Machine Matrix</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">thinkpad (CachyOS)</span><span class="kv-val">100.106.34.71 (TonyHsieh@)</span></li>
+            <li><span class="kv-key">envy (Linux server)</span><span class="kv-val">100.126.45.31 (tagged-devices)</span></li>
+            <li><span class="kv-key">asus-wsl (WSL2)</span><span class="kv-val">100.71.131.18 (TonyHsieh@)</span></li>
+            <li><span class="kv-key">asusga403u (Win)</span><span class="kv-val">100.66.94.1 (TonyHsieh@)</span></li>
+            <li><span class="kv-key">dominator (Win)</span><span class="kv-val">100.105.242.9 (offline 1m)</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Incident Report & Key Technical Accomplishments -->
+    <section>
+      <h2><span class="section-num">02</span> Incident Report &amp; Key Technical Accomplishments</h2>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: <code>git config --global</code> Permission Denied on Nix-Managed Config</div>
+        <p>
+          <code>~/.config/git/config</code> is a read-only symlink into <code>/nix/store</code> managed by <code>home/git.nix</code> (which intentionally omits personal identity). Configured <code>user.name = TonyHsieh</code> and <code>user.email = hsieh2888-github@yahoo.com</code> in writable <code>~/.gitconfig</code> using <code>git config --file ~/.gitconfig</code>. Permanently improved onboarding in <code>bootstrap.sh</code> (step <code>7.8.5</code>, committed in <code>3b0b59f</code>) and added a rationale comment in <code>home/git.nix</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: <code>ssh envy.komodo-sole.ts.net</code> Name Resolution Failure</div>
+        <p>
+          Host <code>tailscaled.service</code> was inactive on the fresh ThinkPad; <code>jl up-remote</code> only runs isolated Podman sidecar containers (<code>local-tailscale-*</code>) and does not configure host MagicDNS. Created <code>scripts/init-tailscale.sh</code>, added <code>jl init-tailscale</code> to <code>local-services/justfile</code>, and wired an opt-in <code>[Y/n]</code> prompt into <code>bootstrap.sh</code> (step <code>7.9.5</code>).
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: Arch / CachyOS <code>systemd-resolved</code> + NetworkManager Health Warning</div>
+        <p>
+          <code>/etc/resolv.conf</code> was a regular file written by NetworkManager rather than a symlink to <code>/run/systemd/resolve/stub-resolv.conf</code>. Added a non-destructive <code>check_resolved_nm_wiring</code> helper to <code>scripts/init-tailscale.sh</code> that prints the exact 3-line fix. The ThinkPad now shows zero Tailscale health check warnings.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: Tailscale SSH ACL Denial (<code>tagged-devices</code> vs. <code>autogroup:member</code>)</div>
+        <p>
+          Joining the host with the SOPS auth key initially registered <code>thinkpad</code> as <code>tagged-devices</code>, which is blocked by the ACL rule (<code>"src": ["autogroup:member"]</code>). Renamed host from <code>thinkpad-cachyos-x8664</code> to <code>thinkpad</code> and re-authenticated as <code>TonyHsieh@</code>. Updated <code>scripts/init-tailscale.sh</code> to default to interactive browser login (with <code>--tagged</code> opt-in for headless servers), and updated <code>bootstrap.sh</code>, <code>.agents/skills/local-services-ops/SKILL.md</code>, <code>README.md</code>, <code>docs/tailscale-auth-key-rotator.md</code>, and <code>docs/tailscale-ingress.md</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="alert-title">OPEN: ThinkPad <code>local-tailscale-*</code> Sidecar Containers Restarting</div>
+        <p>
+          <code>podman ps</code> shows <code>local-tailscale-{pdf,chat,traefik,ollama,books,plex,desktop}</code> with short uptimes (25–44s). Earlier logs showed <code>authURL=true</code> because the sidecars did not receive a valid in-memory auth key before the rotated secret was pulled (<code>787bb0f</code>). Verify SOPS decryption with <code>jl sync-auth-key</code> and restart with <code>jl up-remote</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 4: Feature Status & Endpoints Matrix -->
+    <section>
+      <h2><span class="section-num">03</span> Active Services &amp; Endpoints Matrix</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service / Container</th>
+              <th>Status</th>
+              <th>Local / Tailnet Access</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Host <code>tailscaled</code> (<code>thinkpad</code>)</td>
+              <td><span class="badge badge-ok">Healthy</span></td>
+              <td><code>thinkpad.komodo-sole.ts.net</code> (<code>100.106.34.71</code>)</td>
+              <td>Owned by <code>TonyHsieh@</code>; zero health warnings; SSH to <code>envy</code> active</td>
+            </tr>
+            <tr>
+              <td><code>traefik-ingress</code></td>
+              <td><span class="badge badge-ok">Up 3h</span></td>
+              <td><code>0.0.0.0:80, 443, 8088</code> (<code>*.localhost</code>)</td>
+              <td>Core local reverse proxy healthy</td>
+            </tr>
+            <tr>
+              <td><code>bentopdf</code></td>
+              <td><span class="badge badge-ok">Up 3h</span></td>
+              <td><code>https://pdf.localhost</code> (internal <code>8080</code>)</td>
+              <td>PDF utility running</td>
+            </tr>
+            <tr>
+              <td><code>local-postgres</code></td>
+              <td><span class="badge badge-ok">Up 3h</span></td>
+              <td><code>0.0.0.0:5432</code></td>
+              <td>Database container running</td>
+            </tr>
+            <tr>
+              <td><code>local-tailscale-{pdf,chat,traefik,ollama,books,plex,desktop}</code></td>
+              <td><span class="badge badge-warn">Restarting</span></td>
+              <td><code>https://&lt;app&gt;-thinkpad.komodo-sole.ts.net</code></td>
+              <td>Uptimes 25–44s; verify <code>jl sync-auth-key</code> then run <code>jl up-remote</code></td>
+            </tr>
+            <tr>
+              <td><code>envy</code> remote endpoints</td>
+              <td><span class="badge badge-ok">Online</span></td>
+              <td><code>ssh thsieh@envy.komodo-sole.ts.net</code></td>
+              <td><code>{books,chat,desktop,ollama,pdf,plex,traefik}-envy</code> all online</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <section>
+      <h2><span class="section-num">04</span> Prioritized Resumption Checklist</h2>
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">1. Commit &amp; Push Tailscale Init Script, Skill &amp; Docs</span>
+            <span class="badge badge-high">High</span>
+          </div>
+          <p class="step-desc">Stage and commit the 6 modified files and new <code>scripts/init-tailscale.sh</code>.</p>
+          <pre>git add scripts/init-tailscale.sh bootstrap.sh local-services/justfile \
+  .agents/skills/local-services-ops/SKILL.md README.md \
+  docs/tailscale-auth-key-rotator.md docs/tailscale-ingress.md
+git commit -m "feat(tailscale): add host init-tailscale script, DNS check, and onboarding docs"
+git push</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">2. Verify SOPS Decryption &amp; Stabilize ThinkPad Sidecars</span>
+            <span class="badge badge-medium">Medium</span>
+          </div>
+          <p class="step-desc">Confirm the rotated key (<code>787bb0f</code>) decrypts with this ThinkPad's SSH key, then recreate the sidecar stack and run the regression suite.</p>
+          <pre>jl sync-auth-key
+jl down-remote && jl up-remote
+podman ps --format "{{.Names}}\t{{.Status}}" | grep tailscale
+jl test-remote</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">3. Sync Remaining Machines &amp; Optional Cleanup</span>
+            <span class="badge badge-next">Next Machine</span>
+          </div>
+          <p class="step-desc">Pull the latest commits and run Home Manager switch on other workstations (e.g., <code>asus-wsl</code>, <code>envy</code>). Optionally remove the stale <code>thinkpad-cachyos-x8664</code> entry in Tailscale Admin Console if still listed.</p>
+          <pre>git pull && ./bootstrap.sh</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <section>
+      <h2><span class="section-num">05</span> Git Commit &amp; File Audit</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ref / State</th>
+              <th>Files / Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Uncommitted</code></td>
+              <td><code>scripts/init-tailscale.sh</code> (new), <code>bootstrap.sh</code>, <code>local-services/justfile</code>, <code>.agents/skills/local-services-ops/SKILL.md</code>, <code>README.md</code>, <code>docs/tailscale-auth-key-rotator.md</code>, <code>docs/tailscale-ingress.md</code></td>
+            </tr>
+            <tr>
+              <td><code>787bb0f</code> (HEAD)</td>
+              <td><code>chore(tailscale): rotate 90-day auth key via automated OAuth workflow [skip ci]</code></td>
+            </tr>
+            <tr>
+              <td><code>3b0b59f</code></td>
+              <td><code>feat(bootstrap): prompt for global git identity in ~/.gitconfig</code></td>
+            </tr>
+            <tr>
+              <td><code>8acd893</code></td>
+              <td><code>feat(local-services): add Strata CUDA MoE stack, Qwen4 32k-fast preset, and bench-llm</code></td>
+            </tr>
+            <tr>
+              <td><code>7d4a3f3</code></td>
+              <td><code>Merge branch 'main' of github.com:TonyHsieh/setup-linux-scripts Merge the changes from the ArchLinux stuff.</code></td>
+            </tr>
+            <tr>
+              <td><code>375a8fa</code></td>
+              <td><code>chore(context): new context saved</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Generated: 2026-12-20 20:20 (PST)</span>
+      <span>setup-linux-scripts • save-current-context skill</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -77,9 +77,8 @@ When deploying across multiple laptops (e.g. an Asus ROG Zephyrus, an HP Envy, o
 1. **Environment Configuration (`.env`):**
    The compose stack checks `~/.local/share/local-services/.env`:
    ```bash
-   # Machine identifier for Tailnet hostnames
+   # Machine identifier for Tailnet hostnames (zero plaintext secrets on disk; TS_AUTHKEY is decrypted in memory)
    TS_MACHINE_ID=asus
-   TS_AUTHKEY=tskey-auth-...
    ```
 2. **Automatic Detection (`bootstrap.sh`):**
    When running `./bootstrap.sh` on a new laptop, if `.env` does not exist, the script automatically reads the machine's hostname (e.g., `ThinkPadX1`, `DellXPS`), sanitizes it to lowercase (`thinkpad`, `dell`), and scaffolds `.env` automatically.
@@ -106,10 +105,14 @@ If this is a **brand-new machine**, authorize its SSH key first:
    jl sync-auth-key
    ```
 
-### Step 3: Start the Remote Ingress Mesh
-Run the task runner command:
+### Step 3: Join Host Tailnet & Start the Remote Ingress Mesh
+
+> [!NOTE]
+> **`jl init-tailscale` vs. `jl up-remote`:** `jl up-remote` starts isolated Podman **sidecar** containers (`local-tailscale-*`) using the in-memory SOPS auth key (`tagged-devices`). It does **not** start host `tailscaled` or configure MagicDNS (`*.ts.net`) for host commands like `ssh`. Run `jl init-tailscale` once per machine (also offered interactively by `./bootstrap.sh` as `[Y/n]`) to enable host `tailscaled` and sign in via browser as your user (`autogroup:member`, so Tailscale SSH works with default ACLs). For headless servers, pass `./scripts/init-tailscale.sh --tagged`.
+
 ```bash
-jl up-remote
+jl init-tailscale   # Enable host tailscaled & MagicDNS (*.ts.net) for ssh
+jl up-remote        # Start dedicated containerized HTTPS endpoints (port 443)
 ```
 
 All dedicated Tailscale containers will spin up, authenticate with your in-memory auth key, request official Let's Encrypt TLS certificates, and start routing.
@@ -330,6 +333,37 @@ flowchart TD
 
 ---
 
+## 🤖 Hermes Webapp & Mobile Access over Tailscale Serve
+
+Unlike containerized services that use dedicated Tailscale sidecars (`chat-envy`, `books-envy`, etc.), **Hermes Agent** runs natively as a user systemd service (`hermes-gateway.service`) on the host. Its built-in Webapp (`hermes webapp`, port `9120`) is exposed privately to your Tailnet using host-level **Tailscale Serve** (`https://<machine>.komodo-sole.ts.net`, e.g. `https://envy.komodo-sole.ts.net`).
+
+### Why This Replaced Telegram
+Telegram polling (`TELEGRAM_BOT_TOKEN` in `~/.hermes/.env`) was intentionally disabled in favor of Tailscale Serve + `hermes webapp` / Hermes Mobile App:
+- **Zero Third-Party Cloud Transit**: Telegram bot traffic is not end-to-end encrypted and routes prompts/tool outputs through Telegram's servers. Tailscale Serve keeps all traffic strictly inside your encrypted WireGuard Tailnet.
+- **Defense in Depth**: `hermes-gateway` binds strictly to `127.0.0.1:9120` (zero `0.0.0.0` or public ports), Tailscale enforces Tailnet device identity and TLS, and Hermes enforces an application-level password gate (`hermes webapp password`) whenever `webapp.public_url` is configured.
+- **Full Native Workspace**: Supports the official Hermes Mobile App and mobile/desktop browsers with synced sessions, memories, skills, kanban boards, and approvals.
+
+### Commands (on `envy`)
+```bash
+# 1. (One-time) Allow your user to manage Tailscale Serve without sudo
+sudo tailscale set --operator="$USER"
+
+# 2. Publish loopback Hermes Webapp privately on Tailnet HTTPS :443
+sudo tailscale serve --bg http://127.0.0.1:9120
+
+# 3. Verify active Tailscale Serve route (and confirm Funnel is off)
+tailscale serve status
+tailscale funnel status
+
+# 4. Disable the route if ever needed
+tailscale serve --https=443 off
+```
+
+> [!NOTE]
+> **Cross-References**: See **[`docs/opencode-hermes-guide.md`](opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)** for the `~/.hermes/config.yaml` and `hermes webapp password` configuration steps, and **[`README.md`](../README.md#-5-terminal-ai-agents--mcp-tooling)** for the top-level overview.
+
+---
+
 ## 🧪 Automated Ingress & Security Regression Suite (`jl test-remote`)
 
 To ensure that adding new services, rotating auth keys, or deploying across new machines never breaks existing security or networking invariants, an automated regression suite is maintained at `scripts/test-tailscale-ingress.sh`.
@@ -347,6 +381,30 @@ jl test-remote
 5. **Tailscale Serve Schema**: Asserts that Port 80 uses `"HTTP": true` (avoiding schema-drop bugs), Port 80 has an active 301 permanent redirect, Port 443 has `"HTTPS": true`, and Port 443 forwards to the correct internal proxy targets.
 6. **Backend Services Health**: Verifies that `traefik-ingress`, `bentopdf`, `local-postgres`, `local-ubooquity`, and `local-plex` are running.
 
+---
 
+## 🩺 Troubleshooting
+
+### `ssh <host>.komodo-sole.ts.net`: `Name or service not known`
+Host `tailscaled.service` is likely inactive (having `jl up-remote` sidecars running is not enough for host DNS). Run:
+```bash
+jl init-tailscale
+```
+Verify with `tailscale status` and `getent hosts <host>.komodo-sole.ts.net`.
+
+### Arch / CachyOS: `systemd-resolved and NetworkManager are wired together incorrectly`
+If both services are active and `/etc/resolv.conf` is a regular file instead of a symlink to `/run/systemd/resolve/stub-resolv.conf`, `scripts/init-tailscale.sh` will flag it automatically. Fix with:
+```bash
+sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+sudo systemctl restart NetworkManager
+sudo systemctl restart tailscaled
+```
+
+### Renaming a Tailscale Host (e.g. `thinkpad-cachyos-x8664` → `thinkpad`)
+```bash
+sudo tailscale set --hostname=thinkpad
+# Optional: also update the Linux system hostname
+sudo hostnamectl set-hostname thinkpad
+```
 
 

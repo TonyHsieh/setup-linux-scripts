@@ -225,10 +225,11 @@ Then complete re-encryption using either method:
 ##### Method A: Fully Automated via GitHub Actions (Zero Cross-Laptop Typing)
 Because `.github/workflows/rotate-tailscale-key.yml` triggers on any push to `.sops.yaml`:
 1. Wait ~15 seconds for GitHub Actions to mint/re-encrypt `secrets/tailscale.enc.yaml` for **all** public keys in `.sops.yaml` (including the new machine) and push back to `main`.
-2. On the new machine, pull and verify decryption:
+2. On the new machine, pull, verify decryption, join the host Tailnet (browser login as your user so Tailscale SSH works with default ACLs), and start ingress:
    ```bash
    git pull
    jl sync-auth-key
+   jl init-tailscale
    jl up-remote
    ```
 
@@ -246,6 +247,7 @@ If you are already at an authorized laptop:
    ```bash
    git pull
    jl sync-auth-key
+   jl init-tailscale
    jl up-remote
    ```
 
@@ -266,6 +268,13 @@ SaaS secret managers introduce monthly costs, closed-source dependencies, and ex
 
 ### Q: Can GitHub Actions see my decrypted secrets?
 No. GitHub Actions only holds the scoped OAuth Client credentials (`keys:write`). It mints a *new* auth key via API and uses your *public* keys in `.sops.yaml` to encrypt it into ciphertext before committing. GitHub never has access to the private SSH keys required to decrypt the payload.
+
+### Q: Can someone clone or fork this repository and join my Tailnet?
+No. Every layer blocks unauthorized access:
+1. **Write access:** Only the repository owner and explicitly invited collaborators can push to the repo.
+2. **Encrypted secret:** `secrets/tailscale.enc.yaml` is SOPS ciphertext encrypted to the public keys in `.sops.yaml`. Cloning or forking the repo never grants the private SSH/age keys needed to decrypt it.
+3. **Scoped GitHub Actions secrets:** GitHub does not copy `TS_OAUTH_CLIENT_ID` or `TS_OAUTH_CLIENT_SECRET` to forks, and `.github/workflows/rotate-tailscale-key.yml` triggers only on pushes directly to the repo (not pull requests from forks).
+4. **Operational rule:** Never merge an untrusted PR that modifies `.sops.yaml`. If a device is ever lost or retired, remove its public key from `.sops.yaml` and rotate the Tailscale auth key (`jl rotate-auth-key`).
 
 ### Q: Does this workflow also renew my TLS/HTTPS certificates?
 No, because Tailscale handles TLS certificates automatically!

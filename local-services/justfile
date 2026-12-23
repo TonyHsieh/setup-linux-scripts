@@ -442,6 +442,17 @@ up-remote:
     sleep 3
     just -f "{{justfile()}}" remote-info
 
+# Enable host tailscaled and join Tailnet using SOPS auth key in memory
+init-tailscale:
+    #!/usr/bin/env bash
+    for d in "{{justfile_directory()}}/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+        if [ -x "$d/scripts/init-tailscale.sh" ]; then
+            exec "$d/scripts/init-tailscale.sh"
+        fi
+    done
+    echo "⚠️ scripts/init-tailscale.sh not found." >&2
+    exit 1
+
 # Verify SOPS decryption with host SSH key and sanitize local .env (zero plaintext secrets)
 sync-auth-key:
     #!/usr/bin/env bash

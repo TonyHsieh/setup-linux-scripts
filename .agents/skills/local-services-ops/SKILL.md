@@ -8,6 +8,11 @@ description: >-
   `*.localhost` connection errors, fixing missing models in Open WebUI, isolating
   projects from global OPENAI_BASE_URL redirects, benchmarking or securing
   containerized llama.cpp / Strata MoE inference, or running aligned Nix/HM upgrades.
+  and Tailscale onboarding (local-services/justfile, docker-compose.yml, Traefik
+  *.localhost routes, Open WebUI, llama.cpp / Qwen4, host tailscaled vs. sidecar
+  containers, and MagicDNS). Use when adding or modifying `jl up-*` recipes,
+  debugging `*.localhost` or `*.ts.net` connection errors, fixing missing models
+  in Open WebUI, or troubleshooting containerized llama.cpp downloads and speed.
 ---
 
 # Local Services Operations & Conventions
@@ -64,6 +69,7 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
   a one-time cold disk/MoE-cache warmup penalty. Check `nvidia-smi` (confirm VRAM usage)
   and `tg_3s` in `podman logs local-llama-cpp` before diagnosing slowness.
 
+<<<<<<< HEAD
 ## 4. Mutual Exclusion & Strata (`local-strata`) Conventions
 
 - **8 GiB VRAM & Port `8080` Exclusivity:** `local-ollama`, `local-llama-cpp`, and
@@ -121,3 +127,41 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Aligned Nixpkgs + Home Manager bump:** Run `nix flake update nixpkgs home-manager`
   followed by `jl switch` to avoid `Home Manager version X and Nixpkgs version Y`
   mismatch warnings.
+=======
+## 4. Host Tailscale (`jl init-tailscale`) vs. Sidecars (`jl up-remote`)
+
+- **Isolated sidecars do not configure host networking:** `jl up-remote` only launches
+  rootless Podman sidecar containers (`local-tailscale-*`). It does **not** start the
+  host `tailscaled.service` or enable MagicDNS (`*.ts.net`) for host commands like `ssh`.
+- **Symptom (`ssh <host>.komodo-sole.ts.net` fails with `Name or service not known`):**
+  Verify host daemon state (`tailscale status`, `systemctl is-active tailscaled`).
+  If inactive, run:
+  ```bash
+  jl init-tailscale
+  ```
+  (`scripts/init-tailscale.sh` enables `tailscaled.service`, signs in via browser as
+  your user / `autogroup:member` so Tailscale SSH works with default ACLs, and checks
+  DNS wiring. Pass `--tagged` only for headless servers that should use the in-memory
+  SOPS auth key and register as `tagged-devices`.)
+- **Tailscale SSH error (`tailnet policy does not permit you to SSH to this node`):**
+  Usually means the client laptop joined with the SOPS auth key and became
+  `tagged-devices` instead of `autogroup:member`. Re-authenticate as your user:
+  ```bash
+  sudo tailscale up --force-reauth --hostname=<name>
+  ```
+- **Arch / CachyOS DNS wiring warning (`systemd-resolved` + `NetworkManager`):**
+  If both services are active and `/etc/resolv.conf` is a regular file instead of a
+  symlink to `/run/systemd/resolve/stub-resolv.conf`, Tailscale prints a health warning.
+  Fix with:
+  ```bash
+  sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+  sudo systemctl restart NetworkManager
+  sudo systemctl restart tailscaled
+  ```
+- **Sidecar containers stuck restarting / asking for login:**
+  If `podman logs --tail 15 local-tailscale-traefik` shows `authURL=true`, the in-memory
+  SOPS auth key was missing or invalid. Run `git pull && jl sync-auth-key` to verify
+  decryption with the host SSH key before re-running `jl up-remote`.
+- **Renaming a Tailscale host:**
+  Use `sudo tailscale set --hostname=<name>` (instant) and optionally
+  `sudo hostnamectl set-hostname <name>` to align the Linux system hostname.
