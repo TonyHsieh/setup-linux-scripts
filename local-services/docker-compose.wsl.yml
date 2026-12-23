@@ -1,0 +1,21 @@
+# WSL2 GPU passthrough override for containerized CUDA LLM engines.
+# Automatically appended by local-services/justfile when /proc/version contains Microsoft.
+services:
+  llama-cpp:
+    devices:
+      - /dev/dxg:/dev/dxg
+    environment:
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
+    volumes:
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
+
+  strata:
+    devices:
+      - /dev/dxg:/dev/dxg
+    environment:
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
+    volumes:
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/lib/nvidia-smi:/usr/local/bin/nvidia-smi:ro
+      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro

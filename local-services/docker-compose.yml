@@ -106,18 +106,13 @@ services:
     container_name: local-llama-cpp
     restart: unless-stopped
     profiles: ["qwen4", "llama"]
-    devices:
-      - /dev/dxg:/dev/dxg
     environment:
-      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
       - LLAMA_CACHE=/cache
       - HF_TOKEN=${HF_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/cache"
-      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
-      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
     stop_grace_period: 60s
     command:
       - "-hf"
@@ -180,10 +175,7 @@ services:
     container_name: local-strata
     restart: "no"
     profiles: ["strata"]
-    devices:
-      - /dev/dxg:/dev/dxg
     environment:
-      - LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/cuda/lib64
       - FAMILY=${STRATA_FAMILY:-qwen4-35b-a3b}
       - MODEL=${STRATA_MODEL:-UD-IQ4_XS}
       - MODEL_PATH=${STRATA_MODEL_PATH:-}
@@ -201,9 +193,6 @@ services:
     volumes:
       - strata-data:/data
       - "${LLAMA_CACHE_DIR:-~/.cache/llama.cpp}:/llama-cache:ro"
-      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
-      - /usr/lib/wsl/lib/nvidia-smi:/usr/local/bin/nvidia-smi:ro
-      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
     ulimits:
       memlock:
         soft: -1
