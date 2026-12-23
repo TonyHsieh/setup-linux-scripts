@@ -933,19 +933,7 @@ EOF
   XDG_LOCAL_ENV="$HOME/.local/share/local-services/.env"
 
   if [ ! -f "$PROJECT_LOCAL_ENV" ] && [ ! -f "$XDG_LOCAL_ENV" ]; then
-    HOST_STRING="$(cat /etc/hostname 2>/dev/null || hostname 2>/dev/null || echo "")"
-    if [[ "$HOST_STRING" =~ [Ee][Nn][Vv][Yy] ]]; then
-      AUTO_MACHINE_ID="envy"
-    elif [[ "$HOST_STRING" =~ [Aa][Ss][Uu][Ss] ]]; then
-      AUTO_MACHINE_ID="asus"
-    elif [[ "$HOST_STRING" =~ [Aa][Rr][Cc][Hh] ]]; then
-      AUTO_MACHINE_ID="arch"
-    else
-      AUTO_MACHINE_ID="$(hostname -s 2>/dev/null | cut -d'-' -f1 | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')"
-      AUTO_MACHINE_ID="${AUTO_MACHINE_ID:-laptop}"
-    fi
-    AUTO_MACHINE_ID="$(echo "${AUTO_MACHINE_ID}" | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]' | cut -c1-10)"
-    AUTO_MACHINE_ID="${AUTO_MACHINE_ID:-laptop}"
+    AUTO_MACHINE_ID="$(bash "$SCRIPT_DIR/scripts/detect-machine-id.sh" 2>/dev/null || echo "laptop")"
 
     CONFIRMED_MACHINE_ID="${AUTO_MACHINE_ID}"
     if [ -t 0 ] || [ -e /dev/tty ]; then

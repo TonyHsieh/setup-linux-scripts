@@ -428,17 +428,14 @@ up-remote:
         if [ -f "${HOME}/.local/share/local-services/.env" ]; then
             cp "${HOME}/.local/share/local-services/.env" "$ENV_FILE"
         else
-            HOST_STRING="$(cat /etc/hostname 2>/dev/null || hostname 2>/dev/null || echo "")"
-            if [[ "$HOST_STRING" =~ [Ee][Nn][Vv][Yy] ]]; then
-                MID="envy"
-            elif [[ "$HOST_STRING" =~ [Aa][Ss][Uu][Ss] ]]; then
-                MID="asus"
-            elif [[ "$HOST_STRING" =~ [Aa][Rr][Cc][Hh] ]]; then
-                MID="arch"
-            else
-                MID="$(hostname -s 2>/dev/null | cut -d'-' -f1 | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')"
-                MID="${MID:-laptop}"
-            fi
+            MID=""
+            for d in "$DIR/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+                if [ -f "$d/scripts/detect-machine-id.sh" ]; then
+                    MID="$(bash "$d/scripts/detect-machine-id.sh")"
+                    break
+                fi
+            done
+            MID="${MID:-laptop}"
             echo "TS_MACHINE_ID=$MID" > "$ENV_FILE"
         fi
         chmod 600 "$ENV_FILE"
