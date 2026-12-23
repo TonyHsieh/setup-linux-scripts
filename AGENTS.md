@@ -35,7 +35,7 @@ Every AI agent reading this workspace must adhere to these directives unconditio
 ### 4. The Geoffrey Huntley Sandbox Pattern (`ghuntley/nix-demo`)
 * **An overlay is a tool guardrail definition, not a sandbox boundary.**
 * **Three-Layer Sandbox Architecture**:
-  * **Layer 1 (Toolset Guardrail)**: Source-patched `agentGit` blocking `--force`, `-f`, `+refspec`, and `--delete`. Must pin `gitMinimal = prev.gitMinimal;` to avoid rebuilding the entire world.
+  * **Layer 1 (Toolset Guardrail)**: Hardened `safeGit` wrapper blocking `--force`, `-f`, `+refspec`, `:branch` remote deletes, and `--delete`. Must pin `gitMinimal = prev.gitMinimal;` to avoid rebuilding the entire world.
   * **Layer 2 (Project Agent Shell)**: `templates/agent-sandbox` devenv environment with isolated Git worktrees and stripped credentials (`SSH_AUTH_SOCK = ""`, `SOPS_AGE_KEY_FILE = "/dev/null"`), supervised by Herdr.
   * **Layer 3 (True System Boundary)**: Rootless Podman container built via `dockerTools.buildLayeredImage` mounting only the project directory, with no host network for untrusted tasks.
 * **Non-NixOS Host Reality**: No `sudo` for agents on WSL2, CachyOS, or macOS (no instant rootfs rollback).
@@ -69,4 +69,4 @@ When applying temporary hotfixes or vendored patches (following the Geoffrey Hun
 
 | Patch File | Upstream Component | Date Added | Target Removal Date | Upstream Issue / Tracking |
 | :--- | :--- | :--- | :--- | :--- |
-| `third_party/git/0001-forbid-force-push.patch` | Git `builtin/push.c` | 2026-11-13 | Permanent (Policy) | Organizational guardrail (ghuntley/nix-demo) |
+| *(None currently active — Layer 1 Git guardrails are enforced via zero-recompile `safeGit`)* | — | — | — | — |

@@ -17,7 +17,7 @@ flowchart TD
     end
 
     subgraph Layer1["Layer 1: Toolset Guardrail (Nix Overlay)"]
-        SAFEGIT["safeGit / agentGit<br/>• Intercepts --force, -f, --delete, +refspec<br/>• Blocks destructive history rewrites"]
+        SAFEGIT["safeGit<br/>• Intercepts --force, -f, --delete, +refspec<br/>• Blocks destructive history rewrites"]
     end
 
     subgraph Layer2["Layer 2: Project Worktree Shell (devenv.nix)"]
