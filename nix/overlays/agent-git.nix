@@ -6,16 +6,6 @@ final: prev: {
   # If gitMinimal is modified, stdenv and low-level build tools trigger a rebuild of the entire world.
   gitMinimal = prev.gitMinimal;
 
-  # 2. Source-Patched Git Derivation (Geoff Huntley compile-time C patch)
-  # Disables --force, -f, and --force-with-lease directly in builtin/push.c.
-  agentGit = prev.git.overrideAttrs (oldAttrs: {
-    patches = (oldAttrs.patches or [ ]) ++ [
-      ../../third_party/git/001-disable-force-push.patch
-    ];
-    doCheck = false;
-    doInstallCheck = false;
-  });
-
   # 3. Instant Zero-Recompile Safe Git Wrapper
   # Intercepts force push, branch deletion, and +refspec overrides instantly without compilation delay.
   safeGit = final.writeShellScriptBin "git" ''
