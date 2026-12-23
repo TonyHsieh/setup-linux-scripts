@@ -2,17 +2,14 @@
 name: local-services-ops
 description: >-
   Operational runbook and conventions for the local-services Podman/Traefik mesh
-  (local-services/justfile, docker-compose.yml, Traefik *.localhost routes,
-  Open WebUI, llama.cpp / Qwen4, Strata CUDA MoE, jl bench-llm, and local vs.
-  cloud OpenAI routing). Use when adding or modifying `jl up-*` recipes, debugging
-  `*.localhost` connection errors, fixing missing models in Open WebUI, isolating
-  projects from global OPENAI_BASE_URL redirects, benchmarking or securing
-  containerized llama.cpp / Strata MoE inference, or running aligned Nix/HM upgrades.
   and Tailscale onboarding (local-services/justfile, docker-compose.yml, Traefik
-  *.localhost routes, Open WebUI, llama.cpp / Qwen4, host tailscaled vs. sidecar
-  containers, and MagicDNS). Use when adding or modifying `jl up-*` recipes,
-  debugging `*.localhost` or `*.ts.net` connection errors, fixing missing models
-  in Open WebUI, or troubleshooting containerized llama.cpp downloads and speed.
+  *.localhost routes, Open WebUI, llama.cpp / Qwen4, Strata CUDA MoE, jl bench-llm,
+  local vs. cloud OpenAI routing, host tailscaled vs. sidecar containers, and
+  MagicDNS). Use when adding or modifying `jl up-*` recipes, debugging `*.localhost`
+  or `*.ts.net` connection errors, fixing missing models in Open WebUI, isolating
+  projects from global OPENAI_BASE_URL redirects, troubleshooting containerized
+  llama.cpp downloads and speed, benchmarking or securing containerized llama.cpp /
+  Strata MoE inference, or running aligned Nix/HM upgrades.
 ---
 
 # Local Services Operations & Conventions
@@ -76,7 +73,6 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
   a one-time cold disk/MoE-cache warmup penalty. Check `nvidia-smi` (confirm VRAM usage)
   and `tg_3s` in `podman logs local-llama-cpp` before diagnosing slowness.
 
-<<<<<<< HEAD
 ## 4. Mutual Exclusion & Strata (`local-strata`) Conventions
 
 - **8 GiB VRAM & Port `8080` Exclusivity:** `local-ollama`, `local-llama-cpp`, and
@@ -145,8 +141,8 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Aligned Nixpkgs + Home Manager bump:** Run `nix flake update nixpkgs home-manager`
   followed by `jl switch` to avoid `Home Manager version X and Nixpkgs version Y`
   mismatch warnings.
-=======
-## 4. Host Tailscale (`jl init-tailscale`) vs. Sidecars (`jl up-remote`)
+
+## 9. Host Tailscale (`jl init-tailscale`) vs. Sidecars (`jl up-remote`)
 
 - **Isolated sidecars do not configure host networking:** `jl up-remote` only launches
   rootless Podman sidecar containers (`local-tailscale-*`). It does **not** start the
