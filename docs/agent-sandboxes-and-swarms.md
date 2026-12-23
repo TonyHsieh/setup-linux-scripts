@@ -85,8 +85,8 @@ jl agent-container hermes agent/untrusted-task local gvisor
 
 | Feature | `MODE="local"` (Strictly Air-Gapped) | `MODE="cloud"` (Hybrid Egress) |
 | :--- | :--- | :--- |
-| **Public Internet** | ❌ Completely blocked (`--dns=127.0.0.1`) | ✅ Allowed (HTTPS outbound) |
-| **Inference Source** | Local Ollama container (`http://local-ollama:11434`) | Cloud APIs (Gemini, Anthropic, OpenRouter) + Local Ollama fallback |
+| **Public Internet** | ❌ Completely blocked (`--network=agent-airgap`, `internal: true` — no default route; blocks raw IPs too) | ✅ Allowed (HTTPS outbound) |
+| **Inference Source** | Local LLM on `agent-airgap` (`local-ollama`, `local-llama-cpp`, or `local-strata`) | Cloud APIs (Gemini, Anthropic, OpenRouter) + Local Ollama fallback |
 | **Credential Handling** | Zero API keys required | In-memory scoped tokens injected; raw host secret files remain unmounted |
 | **Best For** | Offline work, proprietary code, air-gapped tasks, **testing untrusted/community local GGUFs** | Complex multi-file reasoning requiring frontier cloud models |
 
