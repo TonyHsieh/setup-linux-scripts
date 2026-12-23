@@ -149,23 +149,16 @@
         fi
       }
 
-      ##### 4. Python SSL Certificate Bundle (if present) #####
-      if python3 -c "import certifi" >/dev/null 2>&1; then
-        CERT_PATH=$(python3 -m certifi)
-        export SSL_CERT_FILE="''${CERT_PATH}"
-        export REQUESTS_CA_BUNDLE="''${CERT_PATH}"
-      fi
-
-      ##### 5. Deduplicate PATH entries (strip empty entries & trailing colon so '.' is never in PATH) #####
+      ##### 4. Deduplicate PATH entries (strip empty entries & trailing colon so '.' is never in PATH) #####
       PATH="$(printf "%s" "$PATH" | awk -v RS=: -v ORS=: 'NF && !seen[$0]++')"
       export PATH="''${PATH%:}"
 
-      ##### 6. Local overrides (~/.bashrc.local) #####
+      ##### 5. Local overrides (~/.bashrc.local) #####
       # Place machine-specific aliases, private API keys, custom tokens, and employer settings here.
       # This file is ignored by Git, preserved across Home Manager updates, and takes effect immediately.
       [[ -f ~/.bashrc.local ]] && source ~/.bashrc.local
 
-      ##### 7. Direnv & Starship Shell Integration #####
+      ##### 6. Direnv & Starship Shell Integration #####
       # Initialized BEFORE ble-attach so ble.sh captures the styled Starship prompt immediately on startup
       if command -v direnv >/dev/null 2>&1; then
         eval "$(direnv hook bash)"
@@ -177,7 +170,7 @@
         type starship_precmd >/dev/null 2>&1 && starship_precmd
       fi
 
-      ##### 8. Attach ble.sh at the very end of interactive session #####
+      ##### 7. Attach ble.sh at the very end of interactive session #####
       if [[ $- == *i* && -z "''${DEVENV_ROOT:-}" && -z "''${IN_NIX_SHELL:-}" ]] && type ble-attach >/dev/null 2>&1; then
         ble-attach
       fi
