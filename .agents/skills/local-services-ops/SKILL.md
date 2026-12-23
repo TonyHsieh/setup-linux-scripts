@@ -16,10 +16,11 @@ description: >-
 
 ## 0. Syncing `local-services/` Edits (`jl switch`)
 
-`~/.local/share/local-services/{docker-compose.yml,justfile}` are read-only Home
-Manager symlinks into `/nix/store`. Any edits to `local-services/` in the repo (or
-`git pull` on another laptop) will **not** be seen by `jl` until `jl switch` is run
-(test uncommitted edits directly via `just -f local-services/justfile <recipe>`).
+`~/.local/share/local-services/{docker-compose.yml,docker-compose.wsl.yml,justfile}`
+are read-only Home Manager symlinks into `/nix/store`. Any edits to `local-services/`
+in the repo (or `git pull` on another laptop) will **not** be seen by `jl` until
+`jl switch` is run (test uncommitted edits directly via
+`just -f local-services/justfile <recipe>`).
 
 ## 1. Traefik Ingress Invariant (`local-services/justfile`)
 
@@ -85,10 +86,13 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **API Keys (No Secrets in Git):** Leave `API_KEY` empty in `docker-compose.yml` so
   Strata auto-generates and persists a key in `strata-data:/data`. Retrieve it with
   `jl strata-key` (`podman exec local-strata strata launch --show-key --preset docker`).
-- **Container & Driver Settings (WSL2 Critical):** Keep `ulimits.memlock: -1`,
+- **Container & Driver Settings (WSL2 vs. Bare-Metal Split):** Keep `ulimits.memlock: -1`,
   `shm_size: 2gb`, `stop_grace_period: 2m` (prevents exit 137), and `restart: "no"`.
   Use `:latest-cuda13` when host NVIDIA driver ≥ 580 (`nvidia-smi`), `:latest-cuda12`
-  otherwise. On WSL2 rootless Podman, you **must** also:
+  otherwise. Never put WSL2-only `/dev/dxg` or `/usr/lib/wsl/*` paths in base
+  `local-services/docker-compose.yml` (breaks bare-metal CachyOS/Linux); keep them in
+  `local-services/docker-compose.wsl.yml`, which `COMPOSE_GPU_FILES` in `justfile`
+  auto-appends only when `/proc/version` contains `Microsoft`:
   1. Bind-mount `/usr/lib/wsl/lib/nvidia-smi:/usr/local/bin/nvidia-smi:ro` (Strata's GPU
      probe invokes `nvidia-smi` from `PATH`).
   2. Set `STRATA_SET="STRATA_ARENA_PIN_GIB=8 STRATA_PIN_BY_NEED=1 STRATA_PIN_RESERVE_MIB=2048"`
@@ -133,6 +137,14 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - Require verified model publishers (`unsloth/`, `Qwen/`, `bartowski/`, `strata-engine/`)
   for host agents; when testing untrusted/community GGUFs, isolate the **agent** in
   Layer 3 air-gapped mode (`jl agent-container <agent> <branch> local`).
+- **True Air-Gapped Networking (`agent-airgap`):** `MODE="local"` attaches to the
+  explicit `internal: true` bridge network `agent-airgap` (blocks raw-IP egress;
+  `ollama`, `llama-cpp`, and `strata` join both `local-mesh` and `agent-airgap`).
+- **Layer 3 Image (`nix/docker/agent-sandbox.nix`):** Bundles `opencode`,
+  `claude-code`, and `hermes-agent` via `llmPkgs`, uses `agent-entrypoint` to dispatch
+  `$AGENT_KIND`, and puts `safeGit` (single source of truth in
+  `templates/agent-sandbox/overlay.nix`) first in `PATH`. In Nix, inspect image
+  `Cmd`/`Env` via `.conf` (not `.config`).
 
 ## 8. Aligned Nixpkgs + Home Manager Upgrades
 
@@ -179,3 +191,22 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Renaming a Tailscale host:**
   Use `sudo tailscale set --hostname=<name>` (instant) and optionally
   `sudo hostnamectl set-hostname <name>` to align the Linux system hostname.
+
+## 10. Repo Guardrails: Compose, Justfile, SOPS & Scripts
+
+- **Loopback-only dev ports:** Bind local dev/admin ports (`8088`, `5432`, `11434`,
+  `8080`, `2202`, `2203`) to `127.0.0.1:` in `docker-compose.yml` — never `0.0.0.0`.
+- **Runtime-agnostic Justfile recipes:** Always use `{{CONTAINER_CMD}}` (guarded
+  against `"none"` when optional, e.g. `certs`) instead of hardcoded `podman`. For
+  recipes forwarding CLI flags (e.g. `register-key`, `rotate-auth-key`), declare
+  `*ARGS:` and pass `{{ARGS}}` (not `"$@"`).
+- **Atomic SOPS writes:** Never redirect `sops --encrypt > secrets/tailscale.enc.yaml`
+  directly (truncates the secret before `sops` runs). Always write to a sibling
+  temp file in the same directory, verify non-empty output, and `mv -f` on success.
+- **Structured `.sops.yaml` edits (`yq-go` v4):** Use Mike Farah `yq` v4 (installed
+  via `home/packages.nix`) with `strenv(VAR)` and atomic temp-file validation —
+  note that `yq-go` unwraps scalars by default and **rejects jq's `-r` flag**.
+  Verify changes with `./scripts/test-register-host-key.sh`.
+- **Single-source `TS_MACHINE_ID`:** Always call `scripts/detect-machine-id.sh`
+  (normalizes to lowercase alnum, max 10 chars, default `laptop`) instead of
+  duplicating hostname `if/elif` blocks.
