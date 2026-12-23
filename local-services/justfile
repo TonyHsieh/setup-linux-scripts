@@ -508,11 +508,11 @@ register-key *ARGS:
     exit 1
 
 # Rotate Tailscale auth key via Tailscale OAuth API and update encrypted secret
-rotate-auth-key:
+rotate-auth-key *ARGS:
     #!/usr/bin/env bash
     for d in "{{justfile_directory()}}/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
         if [ -x "$d/scripts/rotate-tailscale-key.sh" ]; then
-            exec "$d/scripts/rotate-tailscale-key.sh" "$@"
+            exec "$d/scripts/rotate-tailscale-key.sh" {{ARGS}}
         fi
     done
     echo "⚠️ scripts/rotate-tailscale-key.sh not found." >&2
