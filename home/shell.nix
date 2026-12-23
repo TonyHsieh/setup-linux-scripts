@@ -156,8 +156,9 @@
         export REQUESTS_CA_BUNDLE="''${CERT_PATH}"
       fi
 
-      ##### 5. Deduplicate PATH entries #####
-      export PATH=$(printf "%s" "$PATH" | awk -v RS=: -v ORS=: '!seen[$0]++')
+      ##### 5. Deduplicate PATH entries (strip empty entries & trailing colon so '.' is never in PATH) #####
+      PATH="$(printf "%s" "$PATH" | awk -v RS=: -v ORS=: 'NF && !seen[$0]++')"
+      export PATH="''${PATH%:}"
 
       ##### 6. Local overrides (~/.bashrc.local) #####
       # Place machine-specific aliases, private API keys, custom tokens, and employer settings here.
