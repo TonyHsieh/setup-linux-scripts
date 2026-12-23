@@ -53,6 +53,7 @@
       packages = forEachSystem (system: {
         agent-sandbox-image = import ./nix/docker/agent-sandbox.nix {
           pkgs = nixpkgs.legacyPackages.${system};
+          llmPkgs = inputs.llm-agents.packages.${system} or { };
         };
       });
 
