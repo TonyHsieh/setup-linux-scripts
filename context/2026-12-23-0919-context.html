@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Context — 2026-12-23 09:19 PST (setup-linux-scripts)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-alt: #162033;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    code, pre {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    code {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      padding: 0.12rem 0.38rem;
+      border-radius: 4px;
+      font-size: 0.86em;
+    }
+
+    pre {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      margin-top: 0.6rem;
+    }
+
+    /* Section 1: Header */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.75rem 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin-bottom: 0.35rem;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-row span strong {
+      color: var(--text-primary);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: var(--accent-green);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+      margin: 2rem 0 0.9rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Section 2: 3-Column Metrics Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem 1.35rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-indigo);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kv-list {
+      list-style: none;
+      font-size: 0.88rem;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.34rem 0;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+
+    .kv-list li:last-child { border-bottom: none; }
+
+    .kv-list .k { color: var(--text-secondary); }
+    .kv-list .v { color: var(--text-primary); text-align: right; font-weight: 500; }
+
+    /* Alerts */
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.9rem;
+    }
+
+    .alert-green { border-color: var(--accent-green); }
+    .alert-blue  { border-color: var(--accent-blue); }
+    .alert-amber { border-color: var(--accent-amber); }
+
+    .alert-title {
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+      color: var(--text-primary);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      padding: 0.72rem 0.95rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-card-alt);
+      color: var(--accent-blue);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-block;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .pill-green  { background: rgba(52, 211, 153, 0.15); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .pill-blue   { background: rgba(56, 189, 248, 0.15); color: var(--accent-blue);  border: 1px solid rgba(56, 189, 248, 0.35); }
+    .pill-indigo { background: rgba(129, 140, 248, 0.15); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.35); }
+    .pill-amber  { background: rgba(251, 191, 36, 0.15); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .pill-rose   { background: rgba(251, 113, 133, 0.15); color: var(--accent-rose); border: 1px solid rgba(251, 113, 133, 0.35); }
+    .pill-muted  { background: rgba(148, 163, 184, 0.12); color: var(--text-secondary); border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    /* Checklist Cards */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.35rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.45rem;
+    }
+
+    .step-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--text-primary);
+    }
+
+    .step-desc {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .tag-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div>
+        <h1>setup-linux-scripts — Session Context Checkpoint</h1>
+        <div class="meta-row">
+          <span><strong>Timestamp:</strong> 2026-12-23 09:19 PST</span>
+          <span><strong>Host:</strong> <code>tonyh@AsusGA403u</code> (WSL2 Ubuntu 26.04.1 LTS)</span>
+          <span><strong>Branch:</strong> <code>main</code> @ <code>9cb6943</code> (clean, synced with <code>origin/main</code>)</span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        ALL 15 AUDIT FIXES + LEAN MERGED &amp; SYNCED
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <h2>1. System Overview &amp; Metrics Grid</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Workspace Environment</h3>
+        <ul class="kv-list">
+          <li><span class="k">Repository</span><span class="v"><code>~/_Projects/setup-linux-scripts</code></span></li>
+          <li><span class="k">Git HEAD</span><span class="v"><code>9cb6943</code> (<code>origin/main</code> 0/0)</span></li>
+          <li><span class="k">Kernel</span><span class="v"><code>6.18.58.1-microsoft-standard-WSL2</code></span></li>
+          <li><span class="k">GPU / VRAM</span><span class="v">RTX 4070 Laptop (6678 / 8188 MiB)</span></li>
+          <li><span class="k">NVIDIA Driver</span><span class="v"><code>617.14</code> (CUDA 13.4)</span></li>
+          <li><span class="k">AGY Remote Daemon</span><span class="v">Active (<code>asus-agy-laptop</code>)</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Declarative Stack &amp; Audit Impact</h3>
+        <ul class="kv-list">
+          <li><span class="k">Nix / Home Manager</span><span class="v">Nix <code>2.34.7</code> (<code>jl switch</code> synced 01:44)</span></li>
+          <li><span class="k">Container Runtime</span><span class="v">Rootless Podman + <code>docker-compose</code></span></li>
+          <li><span class="k">Audit Scope Completed</span><span class="v">15 / 15 findings + Lean + SKILL fix</span></li>
+          <li><span class="k">Net Diff (<code>ea36585..HEAD</code>)</span><span class="v"><span class="pill pill-green">-2,548 net lines</span> (0 new deps)</span></li>
+          <li><span class="k">Rollback Tags</span><span class="v">16 annotated <code>fix/*</code> tags</span></li>
+          <li><span class="k">Primary Local LLM</span><span class="v">Strata <code>0.2.39</code> (47.4 t/s decode)</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Multi-Machine Matrix</h3>
+        <ul class="kv-list">
+          <li><span class="k">AsusGA403u (<code>wsl</code> / <code>tonyh</code>)</span><span class="v"><span class="pill pill-green">Synced @ 9cb6943</span></span></li>
+          <li><span class="k">CachyOS / Arch (<code>thsieh</code>)</span><span class="v"><span class="pill pill-amber">Needs pull + jl switch</span></span></li>
+          <li><span class="k">HP ENVY / Arch (<code>thsieh01</code>)</span><span class="v"><span class="pill pill-amber">Needs pull + jl switch</span></span></li>
+          <li><span class="k">macOS Apple Silicon (<code>darwin</code>)</span><span class="v"><span class="pill pill-amber">Needs pull + jl switch</span></span></li>
+          <li><span class="k">External Repo</span><span class="v"><code>evaluating-ai-systems</code> (uncommitted)</span></li>
+          <li><span class="k">Host Ollama</span><span class="v"><code>ollama.service</code> active (<code>11434</code>)</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Section 3: Incident Report & Key Technical Accomplishments -->
+    <h2>2. Key Accomplishments &amp; Incident Resolutions</h2>
+
+    <div class="alert alert-green">
+      <div class="alert-title">Parallel Worktree Audit Remediation (15/15 Ponytail Findings + Lean Cleanup)</div>
+      Executed 5 waves of file-only subagents in isolated <code>Workspace: "share"</code> git worktrees, merged every fix one-by-one into <code>main</code> with targeted + full regression suites, and tagged each green merge (<code>fix/01-*</code> through <code>fix/15-*</code> + <code>fix/skill-conflict-markers</code>). Pruned <code>legacy/</code> (9 files), <code>local-services/tailscale/serve.json</code>, dead <code>agentGit</code>/C patch, duplicated <code>safeGit</code> &amp; <code>TS_MACHINE_ID</code> blocks, and 61 lines of pasted terminal output in <code>README.md</code>.
+    </div>
+
+    <div class="alert alert-blue">
+      <div class="alert-title">Strata CUDA MoE Engine Benchmark Winner &amp; Wiring (2026-12-23 00:21 PST)</div>
+      On identical cached <code>Qwen4-35B-A3B-UD-IQ4_XS</code> (32K ctx, RTX 4070 8 GiB), <strong>Strata</strong> (<code>0.2.39</code>, Qwen4 engine <code>0.1.89</code>) beat <strong>llama.cpp</strong> (<code>32k-fast</code>, 3 GiB MoE cache) by <strong>2.2–2.4x decode speed</strong> (<code>43.5–47.4 t/s</code> vs. <code>19.4–20.1 t/s</code>), <strong>1.7x uncached 5.3K prefill</strong> (<code>189.6 t/s</code> vs. <code>109.2 t/s</code>), and <strong>589 MiB less VRAM</strong> (<code>6643</code> vs. <code>7232 MiB</code>). Wired both OpenCode (<code>~/.config/opencode/opencode.json</code>) and Open WebUI (<code>https://chat.localhost</code>) to <code>local-strata</code>.
+    </div>
+
+    <div class="alert alert-amber">
+      <div class="alert-title">Rollback-and-Fix Verification Exercised Live on Fix #13</div>
+      During Fix #13 (<code>TS_MACHINE_ID</code> deduplication), the central regression check detected two extra duplicate regex blocks in <code>scripts/setup-remote-desktop.sh</code> and <code>scripts/setup-tailscale-ssh.sh</code>. Rolled back <code>main</code> (<code>git reset --hard HEAD~1</code>), messaged the existing #13 worktree subagent via <code>send_message</code> to deduplicate both scripts, re-merged, verified all 5 callers + 8 unit cases, and tagged <code>fix/13-machine-id-dedup</code>.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category / #</th>
+            <th>Root Cause Diagnosed</th>
+            <th>Permanent Architectural Fix &amp; Verification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pill pill-rose">Must #1 &amp; #15</span><br/><code>home/shell.nix</code></td>
+            <td><code>awk -v RS=: -v ORS=:</code> left a trailing <code>:</code> in <code>PATH</code> (implicitly adding <code>.</code>); double <code>python3</code> <code>certifi</code> check ran on every new shell/tmux pane.</td>
+            <td>Filtered empty segments (<code>NF &amp;&amp; !seen[$0]++</code>), stripped trailing colon (<code>export PATH="''${PATH%:}"</code>), and removed the redundant <code>certifi</code> block. Verified via <code>nix eval</code> + <code>bash -n</code> + edge-case <code>PATH</code> tests.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-rose">Must #2 &amp; #7</span><br/>SOPS Rotation</td>
+            <td><code>sops --encrypt &gt; $SECRET_FILE</code> truncated <code>secrets/tailscale.enc.yaml</code> to 0 bytes before <code>sops</code> ran; <code>rotate-auth-key:</code> rejected <code>--commit</code> in <code>just</code>.</td>
+            <td>Encrypts to sibling temp file + non-empty guard + atomic <code>mv -f</code> (tested with simulated failing <code>sops</code>); updated recipe to <code>rotate-auth-key *ARGS:</code> forwarding <code>{{ARGS}}</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-rose">Must #3, #4, #5, #8</span><br/>Layer 3 Sandbox &amp; <code>safeGit</code></td>
+            <td><code>MODE="local"</code> only set <code>--dns=127.0.0.1</code> (allowed raw-IP egress); <code>agent-sandbox-image</code> had no AI agent binaries; <code>safeGit</code> missed <code>+main</code>/<code>:main</code>/<code>-uf</code>/<code>--force-with-lease=main</code> and broke <code>git grep -f</code>; dead <code>agentGit</code> C patch had broken macro syntax.</td>
+            <td>Added <code>internal: true</code> <code>agent-airgap</code> network; bundled <code>opencode</code>/<code>claude-code</code>/<code>hermes-agent</code> + <code>agent-entrypoint</code> in <code>agent-sandbox.nix</code>; rewrote subcommand-aware <code>safeGit</code> (21 blocked + 5 allowed tests passed) with single-source re-export; deleted broken C patch &amp; dead <code>agentGit</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-rose">Must #6 &amp; #9</span><br/>Ports &amp; README</td>
+            <td>Traefik dashboard (<code>8088</code>), Postgres (<code>5432</code>), and Ollama (<code>11434</code>) bound <code>0.0.0.0</code>; 61 lines of pasted <code>jl update-agents</code> log corrupted <code>README.md</code>.</td>
+            <td>Bound all 3 ports to <code>127.0.0.1:</code>; restored clean <code>Rootless Podman DNS Fallback</code> bullet in <code>README.md</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-amber">Should #10–#14</span><br/>Cross-OS, SOPS, Lean</td>
+            <td>WSL2 <code>/dev/dxg</code> &amp; <code>/usr/lib/wsl</code> mounts broke bare-metal CachyOS; <code>register-host-key.sh</code> blindly appended comma to EOF; <code>certs</code> hardcoded <code>podman</code>; 5 duplicate machine-ID blocks; 2,900 lines of dead <code>legacy/</code> &amp; <code>serve.json</code>.</td>
+            <td>Split WSL mounts into <code>docker-compose.wsl.yml</code> (auto-loaded by <code>COMPOSE_GPU_FILES</code> on WSL2 + linked in <code>home/default.nix</code>); structured <code>yq</code> v4 (<code>strenv</code>) editing + 4-case <code>scripts/test-register-host-key.sh</code>; <code>{{CONTAINER_CMD}}</code> in <code>certs</code>; single-source <code>scripts/detect-machine-id.sh</code>; pruned <code>legacy/</code> &amp; <code>serve.json</code> (verified <code>wsl</code>, <code>cachyos</code>, <code>darwin</code> Nix evals).</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-indigo">Strata WSL2</span><br/>GPU &amp; Pinning</td>
+            <td>Strata exited code 3 (missing <code>nvidia-smi</code> in container <code>PATH</code>) and exit code 6 loop (16 GiB <code>cudaHostRegister</code> exhausted WSL2 WDDM pool).</td>
+            <td>Bind-mounted <code>/usr/lib/wsl/lib/nvidia-smi</code>, set <code>restart: "no"</code>, and tuned <code>STRATA_ARENA_PIN_GIB=8 STRATA_PIN_BY_NEED=1 STRATA_PIN_RESERVE_MIB=2048</code> in <code>docker-compose.yml</code> / <code>docker-compose.wsl.yml</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-blue">/learn &amp; Hygiene</span><br/>Skills Updated</td>
+            <td>Stray merge conflict markers in <code>.agents/skills/local-services-ops/SKILL.md</code>; needed durable orchestration &amp; guardrail learnings.</td>
+            <td>Resolved conflict markers and applied approved <code>/learn</code> updates to global <code>parallel-worktree-orchestration/SKILL.md</code> and workspace <code>.agents/skills/local-services-ops/SKILL.md</code> (Section 10).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 4: Feature Status & Endpoints Matrix -->
+    <h2>3. Feature Status &amp; Active Endpoints Matrix</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Service / Daemon</th>
+            <th>Container / Unit</th>
+            <th>Endpoint(s)</th>
+            <th>Status</th>
+            <th>Network / Security Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Strata CUDA MoE</strong><br/><code>qwen4-35b-a3b-ud-iq4_xs</code></td>
+            <td><code>local-strata</code></td>
+            <td><code>http://127.0.0.1:8080/v1</code><br/><code>https://strata.localhost</code></td>
+            <td><span class="pill pill-green">Up 9h (healthy)</span></td>
+            <td>Loopback-only <code>127.0.0.1:8080</code>; auto-generated bearer key (<code>jl strata-key</code>); ~6.6 GiB VRAM; wired to OpenCode &amp; Open WebUI.</td>
+          </tr>
+          <tr>
+            <td><strong>Open WebUI</strong></td>
+            <td><code>local-open-webui</code></td>
+            <td><code>https://chat.localhost</code></td>
+            <td><span class="pill pill-green">Up 9h</span></td>
+            <td>Internal mesh <code>8080</code> via Traefik TLS; <code>webui.db</code> pointed to <code>http://local-strata:8080/v1</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Traefik v3 Ingress</strong></td>
+            <td><code>traefik-ingress</code></td>
+            <td><code>https://*.localhost</code><br/><code>http://127.0.0.1:8088</code></td>
+            <td><span class="pill pill-amber">Up 8h (old bind)</span></td>
+            <td>Compose file updated to <code>127.0.0.1:8088:8080</code>; running container still from before Fix #6 — recreate via <code>jl up</code> to apply loopback bind.</td>
+          </tr>
+          <tr>
+            <td><strong>Host Ollama</strong></td>
+            <td><code>ollama.service</code> (systemd)</td>
+            <td><code>http://localhost:11434/v1</code></td>
+            <td><span class="pill pill-green">Active (Tier 0)</span></td>
+            <td>Native host GPU daemon; mutually exclusive with Strata/llama.cpp on 8 GiB VRAM when loading large models.</td>
+          </tr>
+          <tr>
+            <td><strong>llama.cpp CUDA</strong></td>
+            <td><code>local-llama-cpp</code></td>
+            <td><code>http://127.0.0.1:8080/v1</code><br/><code>https://llama.localhost</code></td>
+            <td><span class="pill pill-muted">Stopped</span></td>
+            <td>Shares 32 GB cached Qwen4 GGUF with Strata; mutually exclusive on port <code>8080</code> / 8 GiB VRAM.</td>
+          </tr>
+          <tr>
+            <td><strong>AGY Remote Control</strong></td>
+            <td><code>antigravity-cli-daemon.service</code></td>
+            <td><code>https://antigravity.google.com</code><br/>(Instance: <code>asus-agy-laptop</code>)</td>
+            <td><span class="pill pill-green">Active (since Dec 16)</span></td>
+            <td>Always-on systemd user daemon — visible to Antigravity mobile app without needing <code>agy --remote-control</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Layer 3 Air-Gap Sandbox</strong></td>
+            <td><code>localhost/agent-sandbox:latest</code></td>
+            <td><code>agent-airgap</code> (<code>internal: true</code>)</td>
+            <td><span class="pill pill-blue">Ready to build</span></td>
+            <td>Bundles <code>opencode</code>, <code>claude</code>, <code>hermes</code> + hardened <code>safeGit</code>; run <code>jl build-agent-image</code> to load updated OCI image.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <h2>4. Prioritized Resumption Checklist</h2>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">1. Recreate Running Traefik &amp; Activate New Shell Session (Apply Loopback Binds + PATH Fix)</span>
+        <span class="pill pill-rose">HIGH — IMMEDIATE</span>
+      </div>
+      <div class="step-desc">
+        <code>jl switch</code> already updated <code>~/.local/share/local-services/</code> and <code>~/.bashrc</code> at 01:44, but the currently running <code>traefik-ingress</code> container (Up 8h) still holds the old <code>0.0.0.0:8088</code> port bind and open shells predate the <code>PATH</code>/<code>certifi</code> update. Recreate Traefik and verify loopback-only binds:
+      </div>
+      <pre>podman compose -f ~/.local/share/local-services/docker-compose.yml up -d --force-recreate traefik
+podman ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+exec bash -l && echo "$PATH" | grep -q ':$' &amp;&amp; echo "FAIL: trailing colon" || echo "OK: clean PATH"</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">2. Rebuild Layer 3 <code>agent-sandbox:latest</code> OCI Image &amp; Smoke-Test Air-Gap Mode</span>
+        <span class="pill pill-amber">MEDIUM — VERIFICATION</span>
+      </div>
+      <div class="step-desc">
+        Load the updated Nix OCI image (Fix #4: bundles <code>opencode</code>, <code>claude</code>, <code>hermes</code>, <code>agent-entrypoint</code>, hardened <code>safeGit</code>) and verify Fix #3's <code>internal: true</code> <code>agent-airgap</code> network blocks raw IP egress while allowing local LLM access:
+      </div>
+      <pre>jl build-agent-image
+# Verify agent-airgap blocks raw IP egress (should fail with network unreachable):
+podman run --rm --network=agent-airgap -e AGENT_KIND=bash localhost/agent-sandbox:latest -c "curl -s --max-time 3 http://1.1.1.1 || echo 'OK: raw IP blocked'"</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">3. Sync Secondary Laptops (CachyOS / HP ENVY / macOS) &amp; Test Weak-Hardware Bonsai Models</span>
+        <span class="pill pill-indigo">NEXT MACHINE</span>
+      </div>
+      <div class="step-desc">
+        Pull <code>9cb6943</code> on bare-metal CachyOS (<code>thsieh</code> / <code>thsieh01</code>) and macOS (<code>darwin</code>), run <code>jl switch</code> (verifying <code>docker-compose.yml</code> no longer contains WSL2 <code>/dev/dxg</code> mounts), and benchmark PrismML Ternary Bonsai (<code>:Q2_0</code>) models via Ollama:
+      </div>
+      <pre>cd ~/_Projects/setup-linux-scripts &amp;&amp; git pull --ff-only &amp;&amp; jl switch
+jl llm-models
+jl llm-pull hf.co/prism-ml/Ternary-Bonsai-2-4B-gguf:Q2_0
+jl bench-llm --url http://localhost:11434/v1 --model hf.co/prism-ml/Ternary-Bonsai-2-4B-gguf:Q2_0 --short-only</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">4. Commit Pending LiteLLM 1.114.2 &amp; Cloud OpenAI <code>.envrc</code> Updates in <code>evaluating-ai-systems</code></span>
+        <span class="pill pill-blue">MEDIUM — EXTERNAL REPO</span>
+      </div>
+      <div class="step-desc">
+        External project <code>~/_Projects/evaluating-ai-systems</code> has verified uncommitted upgrades (<code>litellm==1.114.2</code> in <code>requirements.txt</code>/<code>pyproject.toml</code> and <code>direnv</code> <code>.envrc</code> bypassing global Ollama redirect for cloud OpenAI). Review and commit when ready:
+      </div>
+      <pre>cd ~/_Projects/evaluating-ai-systems &amp;&amp; git status -s</pre>
+    </div>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <h2>5. Git Commit &amp; Rollback Tag Audit</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Commit SHA</th>
+            <th>Tag</th>
+            <th>Summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>9cb6943</code></td>
+            <td><code>HEAD / origin/main</code></td>
+            <td><code>docs(skills): document WSL2 compose split, air-gap sandbox, and SOPS/justfile guardrails</code></td>
+          </tr>
+          <tr>
+            <td><code>81e89bc</code></td>
+            <td><code>fix/13-machine-id-dedup</code></td>
+            <td>Single-source <code>scripts/detect-machine-id.sh</code> deduplicated across all 5 callers (after live rollback-and-fix)</td>
+          </tr>
+          <tr>
+            <td><code>e125c0b</code></td>
+            <td><code>fix/14-lean-legacy-and-serve</code></td>
+            <td>Lean cleanup: removed <code>legacy/</code> (9 files) and unused <code>local-services/tailscale/serve.json</code> (-2,900 lines)</td>
+          </tr>
+          <tr>
+            <td><code>a2e05f1</code></td>
+            <td><code>fix/12-certs-container-cmd</code></td>
+            <td>Replaced hardcoded <code>podman</code> in <code>certs</code> recipe with guarded <code>{{CONTAINER_CMD}}</code></td>
+          </tr>
+          <tr>
+            <td><code>ec3b148</code></td>
+            <td><code>fix/skill-conflict-markers</code></td>
+            <td>Resolved stray <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> / <code>=======</code> markers in <code>.agents/skills/local-services-ops/SKILL.md</code></td>
+          </tr>
+          <tr>
+            <td><code>16133b3</code></td>
+            <td><code>fix/15-remove-certifi-spawn</code></td>
+            <td>Removed redundant double <code>python3</code> <code>certifi</code> startup spawn from <code>home/shell.nix</code></td>
+          </tr>
+          <tr>
+            <td><code>e300b5e</code></td>
+            <td><code>fix/10-wsl-compose-override</code></td>
+            <td>Split WSL2 GPU mounts into <code>local-services/docker-compose.wsl.yml</code> + auto-loading <code>COMPOSE_GPU_FILES</code></td>
+          </tr>
+          <tr>
+            <td><code>d8fbbc4</code></td>
+            <td><code>fix/11-sops-register-yq</code></td>
+            <td>Structured atomic <code>yq</code> v4 updates in <code>scripts/register-host-key.sh</code> + <code>scripts/test-register-host-key.sh</code></td>
+          </tr>
+          <tr>
+            <td><code>5446b72</code></td>
+            <td><code>fix/05-safegit-hardening</code></td>
+            <td>Subcommand-aware <code>safeGit</code> (21 blocked + 5 allowed tests) + single-source overlay re-export</td>
+          </tr>
+          <tr>
+            <td><code>06ab486</code></td>
+            <td><code>fix/04-agent-sandbox-image</code></td>
+            <td>Bundled <code>opencode</code>, <code>claude-code</code>, <code>hermes-agent</code> + <code>agent-entrypoint</code> in <code>agent-sandbox-image</code></td>
+          </tr>
+          <tr>
+            <td><code>2545df1</code></td>
+            <td><code>fix/03-airgap-network</code></td>
+            <td>Added <code>internal: true</code> <code>agent-airgap</code> network for <code>MODE="local"</code> containers</td>
+          </tr>
+          <tr>
+            <td><code>ea36585..</code></td>
+            <td><code>fix/01</code>, <code>02</code>, <code>06</code>, <code>07</code>, <code>08</code>, <code>09</code></td>
+            <td>Wave 1 Must-Fixes: PATH trailing colon, atomic SOPS write, <code>127.0.0.1</code> port binds, <code>rotate-auth-key *ARGS</code>, dead <code>agentGit</code>/patch removal, README log paste cleanup</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Annotated Rollback Tags Available Locally</h3>
+      <div class="tag-grid">
+        <code>fix/01-path-trailing-colon</code>
+        <code>fix/02-sops-atomic-write</code>
+        <code>fix/03-airgap-network</code>
+        <code>fix/04-agent-sandbox-image</code>
+        <code>fix/05-safegit-hardening</code>
+        <code>fix/06-localhost-port-binds</code>
+        <code>fix/07-rotate-auth-key-args</code>
+        <code>fix/08-remove-dead-agentgit</code>
+        <code>fix/09-readme-log-paste</code>
+        <code>fix/10-wsl-compose-override</code>
+        <code>fix/11-sops-register-yq</code>
+        <code>fix/12-certs-container-cmd</code>
+        <code>fix/13-machine-id-dedup</code>
+        <code>fix/14-lean-legacy-and-serve</code>
+        <code>fix/15-remove-certifi-spawn</code>
+        <code>fix/skill-conflict-markers</code>
+      </div>
+    </div>
+
+    <footer>
+      <span>Generated 2026-12-23 09:19 PST on <code>tonyh@AsusGA403u</code></span>
+      <span>Saved via <code>save-current-context</code> skill — Antigravity CLI</span>
+    </footer>
+
+  </div>
+</body>
+</html>
