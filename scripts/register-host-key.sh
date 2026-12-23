@@ -8,27 +8,47 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-SOPS_CONFIG="${REPO_ROOT}/.sops.yaml"
-SECRET_FILE="${REPO_ROOT}/secrets/tailscale.enc.yaml"
-SSH_PUBKEY_FILE="${HOME}/.ssh/id_ed25519.pub"
-SSH_PRIVKEY_FILE="${HOME}/.ssh/id_ed25519"
+SOPS_CONFIG="${SOPS_CONFIG:-${REPO_ROOT}/.sops.yaml}"
+SECRET_FILE="${SECRET_FILE:-${REPO_ROOT}/secrets/tailscale.enc.yaml}"
+SSH_PUBKEY_FILE="${SSH_PUBKEY_FILE:-${HOME}/.ssh/id_ed25519.pub}"
+SSH_PRIVKEY_FILE="${SSH_PRIVKEY_FILE:-${HOME}/.ssh/id_ed25519}"
 
 DO_COMMIT=false
+ADD_KEY_ONLY=false
 for arg in "$@"; do
   case "$arg" in
     --commit)
       DO_COMMIT=true
       ;;
+    --add-key-only)
+      ADD_KEY_ONLY=true
+      ;;
   esac
 done
+
+# Ensure yq (Mike Farah yq v4 / yq-go) is discoverable
+if ! command -v yq >/dev/null 2>&1 && [ -x "${HOME}/.nix-profile/bin/yq" ]; then
+  export PATH="${HOME}/.nix-profile/bin:${PATH}"
+fi
+
+if ! command -v yq >/dev/null 2>&1; then
+  echo "❌ Error: 'yq' (Mike Farah yq v4 / yq-go) is required to safely update ${SOPS_CONFIG}." >&2
+  echo "   Install it via Nix / Home Manager (home/packages.nix) or ensure ~/.nix-profile/bin is in PATH." >&2
+  exit 1
+fi
+
+if [ ! -f "${SOPS_CONFIG}" ]; then
+  echo "❌ Error: SOPS config file not found at ${SOPS_CONFIG}" >&2
+  exit 1
+fi
 
 echo "==> 🔑 Checking Host SSH Key for SOPS Authorization..."
 
 # 1. Ensure SSH ed25519 keypair exists
 if [ ! -f "$SSH_PUBKEY_FILE" ]; then
   echo "==> Generating new ed25519 SSH keypair at ${SSH_PRIVKEY_FILE}..."
-  mkdir -p "${HOME}/.ssh"
-  chmod 700 "${HOME}/.ssh"
+  mkdir -p "$(dirname "${SSH_PRIVKEY_FILE}")"
+  chmod 700 "$(dirname "${SSH_PRIVKEY_FILE}")"
   ssh-keygen -t ed25519 -N "" -f "${SSH_PRIVKEY_FILE}" -C "tailscale-$(hostname -s 2>/dev/null || echo 'host')"
 fi
 
@@ -42,35 +62,42 @@ fi
 
 echo "    Host Public Key: ${PUBKEY:0:30}... (${KEY_COMMENT:-no-comment})"
 
-# 2. Check if key is already in .sops.yaml
-if grep -qF "$PUBKEY" "${SOPS_CONFIG}"; then
+# 2. Check if key is already in .creation_rules[0].age of .sops.yaml
+EXISTING_AGE="$(yq '.creation_rules[0].age // ""' "${SOPS_CONFIG}")"
+if grep -qF -- "${PUBKEY}" <<< "${EXISTING_AGE}"; then
   echo "✅ Host SSH key is already registered in ${SOPS_CONFIG}."
 else
   echo "==> Registering host SSH key in ${SOPS_CONFIG}..."
 
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c "
-import sys
-path = sys.argv[1]
-key = sys.argv[2]
-with open(path, 'r') as f:
-    lines = [l.rstrip() for l in f.readlines()]
-while lines and not lines[-1].strip():
-    lines.pop()
-if lines and not lines[-1].endswith(','):
-    lines[-1] = lines[-1] + ','
-lines.append(f'      {key}')
-with open(path, 'w') as f:
-    f.write('\n'.join(lines) + '\n')
-" "${SOPS_CONFIG}" "${PUBKEY}"
-  else
-    # Pure POSIX shell fallback without while-loop traps
-    TMP_CONFIG="$(mktemp /tmp/sops-XXXXXX.yaml)"
-    awk 'NF {last=NR} {lines[NR]=$0} END {for(i=1;i<=last;i++) {if(i==last && lines[i] !~ /,[ \t]*$/) lines[i]=lines[i] ","; print lines[i]}}' "${SOPS_CONFIG}" > "${TMP_CONFIG}"
-    echo "      ${PUBKEY}" >> "${TMP_CONFIG}"
-    mv "${TMP_CONFIG}" "${SOPS_CONFIG}"
+  if ! yq -e '.creation_rules[0].age' "${SOPS_CONFIG}" >/dev/null 2>&1; then
+    echo "❌ Error: Expected .creation_rules[0].age to exist in ${SOPS_CONFIG}." >&2
+    exit 1
   fi
+
+  TMP_CONFIG=""
+  cleanup_tmp() {
+    if [ -n "${TMP_CONFIG:-}" ] && [ -f "${TMP_CONFIG}" ]; then
+      rm -f "${TMP_CONFIG}"
+    fi
+  }
+  trap cleanup_tmp EXIT
+
+  TMP_CONFIG="$(mktemp "$(dirname "${SOPS_CONFIG}")/.sops.yaml.XXXXXX")"
+  NEW_KEY="${PUBKEY}" yq '(.creation_rules[0].age) |= (sub("[[:space:]]*,?[[:space:]]*$", "") + ", " + strenv(NEW_KEY))' "${SOPS_CONFIG}" > "${TMP_CONFIG}"
+
+  if ! UPDATED_AGE="$(yq -e '.creation_rules[0].age' "${TMP_CONFIG}" 2>/dev/null)" || ! grep -qF -- "${PUBKEY}" <<< "${UPDATED_AGE}"; then
+    echo "❌ Error: Validation failed — updated ${SOPS_CONFIG} is invalid YAML or missing the new key in .creation_rules[0].age." >&2
+    exit 1
+  fi
+
+  chmod --reference="${SOPS_CONFIG}" "${TMP_CONFIG}" 2>/dev/null || chmod 644 "${TMP_CONFIG}"
+  mv -f "${TMP_CONFIG}" "${SOPS_CONFIG}"
+  TMP_CONFIG=""
   echo "✅ Added host SSH key to ${SOPS_CONFIG}"
+fi
+
+if [ "$ADD_KEY_ONLY" = true ]; then
+  exit 0
 fi
 
 # 3. Test if machine can decrypt existing secrets to perform updatekeys
