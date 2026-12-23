@@ -150,6 +150,15 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 
 - **AI agents only:** `jl update-agents` bumps `llm-agents` alone (preserves
   `cache.numtide.com`).
+  - **After upgrading `agy` via Nix (`antigravity-cli`):** Stop and restart the remote-control
+    service so it registers the new `/nix/store` binary:
+    ```bash
+    agy remote-control stop && agy remote-control start --name "asus-agy-laptop"
+    ```
+  - **Other Nix-backed agent daemons (if active):** Refresh `hermes-gateway.service` /
+    `nix-webapp-dist.conf` and restart (`systemctl --user daemon-reload && hermes -p default gateway restart`),
+    restart Herdr (`jl herdr-down && jl herdr-up` when panes are idle), and rebuild the Layer 3
+    image (`jl build-agent-image`) if used.
 - **Aligned Nixpkgs + Home Manager bump:** Run `nix flake update nixpkgs home-manager`
   followed by `jl switch` to avoid `Home Manager version X and Nixpkgs version Y`
   mismatch warnings.

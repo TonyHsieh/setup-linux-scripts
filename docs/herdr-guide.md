@@ -196,6 +196,9 @@ You can control the Herdr supervisor daemon using our `jl` task runner:
 | `jl kanban-triage [board]` | One-shot terminal triage listing the board and auto-expanding error details for every blocked card |
 | `jl herdr-down` | Gracefully stops the Herdr supervisor daemon |
 
+> [!NOTE]
+> **After upgrading via Nix (`jl update-agents`):** A running `herdr server` stays on its previous `/nix/store` binary until restarted. Run `jl herdr-down && jl herdr-up` when your panes are idle (stopping the server closes active panes).
+
 ---
 
 ## 🔄 5. Real-World Multi-Agent Workflows

@@ -95,8 +95,17 @@ All autonomous coding agents (**OpenCode**, **Hermes Agent**, **Claude Code**, *
    * Update AI tools independently and surgically via:
      ```bash
      jl update-agents
-     # executes: nix flake lock --update-input llm-agents && home-manager switch --flake .
+     # executes: nix flake update llm-agents && home-manager switch --flake .
      ```
+   * **Post-Upgrade Service Restarts (Nix Store Pinning)**: Any Nix-managed tool running as a persistent background daemon or persisting a `/nix/store/...` path in a user service unit stays on the previous binary until stopped and restarted:
+
+     | Application | Action Needed After `jl update-agents`? | Command / Notes |
+     | :--- | :--- | :--- |
+     | **`antigravity-cli` (`agy`)** | **Yes** (if `remote-control` is active) | `agy remote-control stop && agy remote-control start --name "asus-agy-laptop"` |
+     | **`hermes-agent` (`hermes`)** | **Yes** (if `hermes-gateway.service` / `hermes webapp` is running) | Refresh `~/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf` (and `hermes gateway install` if the binary path changed), then `systemctl --user daemon-reload && hermes -p default gateway restart` (see [`docs/opencode-hermes-guide.md`](opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)). |
+     | **`herdr` (`hc`)** | **Restart only** (if `herdr server` is running) | `jl herdr-down && jl herdr-up` (run when panes are idle, as stopping the server closes active panes). |
+     | **Layer 3 Sandbox Image** (`localhost/agent-sandbox:latest`) | **Rebuild** (if using `jl agent-container`) | `jl build-agent-image` so containerized `opencode`, `claude-code`, and `hermes-agent` pick up the updated `flake.lock`. |
+     | **`opencode`, `claude-code`, `github-copilot-cli`** | **No** | Foreground CLIs with no background daemon — new invocations automatically use the updated `~/.nix-profile/bin/*` symlink (just reopen any already-running TUI session). |
 3. **Immutability vs. In-App Updaters**:
    * Commands like `claude update` or `opencode update` fail because `/nix/store` is strictly read-only. In-app updaters are disabled; all upgrades flow through Flake locks.
 4. **State vs. Config Separation**:

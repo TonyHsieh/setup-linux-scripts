@@ -669,6 +669,17 @@ Modern AI developer agents and supervisors are provisioned and pre-configured ou
   - **Remote Web & Mobile Access**: Exposed privately over Tailscale Serve (`https://envy.komodo-sole.ts.net` $\rightarrow$ `127.0.0.1:9120`) with password auth (`hermes webapp password`). Telegram polling was intentionally disabled in `~/.hermes/.env` so prompts and tool outputs stay 100% inside the private WireGuard Tailnet instead of transiting Telegram's cloud servers. See **[docs/opencode-hermes-guide.md](docs/opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)** and **[docs/tailscale-ingress.md](docs/tailscale-ingress.md#-hermes-webapp--mobile-access-over-tailscale-serve)**.
 * **[Google Antigravity CLI](https://antigravity.google.com)** (`agy`): Deep reasoning and Google Cloud orchestration tool.
 
+### Upgrading AI Agents (`jl update-agents`) & Post-Upgrade Service Restarts
+Run `jl update-agents` to surgically bump `numtide/llm-agents.nix` without rebuilding base `nixpkgs`. Because Nix binaries live at versioned `/nix/store/...` paths, any long-running background service or baked container image stays on the old version until restarted or rebuilt:
+
+| Application | Action Needed After `jl update-agents`? | Command / Notes |
+| :--- | :--- | :--- |
+| **`antigravity-cli` (`agy`)** | **Yes** (if `remote-control` is active) | `agy remote-control stop && agy remote-control start --name "asus-agy-laptop"` |
+| **`hermes-agent` (`hermes`)** | **Yes** (if `hermes-gateway.service` / `hermes webapp` is running) | Refresh `~/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf` (and `hermes gateway install` if needed), then `systemctl --user daemon-reload && hermes -p default gateway restart` ([details](docs/opencode-hermes-guide.md#54-remote-web--mobile-access-hermes-webapp-over-tailscale-serve)). |
+| **`herdr` (`hc`)** | **Restart only** (if `herdr server` is running) | `jl herdr-down && jl herdr-up` (run when panes are idle, as stopping the server closes active panes). |
+| **Layer 3 Sandbox Image** | **Rebuild** (if using `jl agent-container`) | `jl build-agent-image` so `localhost/agent-sandbox:latest` picks up the updated `flake.lock`. |
+| **`opencode`, `claude-code`, `github-copilot-cli`** | **No** | Foreground CLIs — new sessions automatically use the updated `~/.nix-profile/bin/*` symlink (reopen any open TUI). |
+
 ### Testing Playwright MCP
 Agents run Playwright on-demand via container stdio (`podman run -i --rm --init --network=host --label ephemeral=true mcr.microsoft.com/playwright/mcp`). You can test the engine anytime:
 ```bash

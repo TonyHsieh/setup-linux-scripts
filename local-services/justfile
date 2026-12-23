@@ -801,6 +801,12 @@ update-agents:
     echo "==> Activating updated agents via Home Manager..."
     home-manager switch --flake "$SCRIPT_DIR"
     echo "🎉 AI CLI agent suite successfully updated to latest upstream releases!"
+    echo ""
+    echo "ℹ️  Post-upgrade service restarts (for long-running Nix-backed daemons):"
+    echo "   • Antigravity remote-control (if active):"
+    echo "       agy remote-control stop && agy remote-control start --name \"asus-agy-laptop\""
+    echo "   • Hermes gateway (if running): refresh nix-webapp-dist.conf & 'hermes -p default gateway restart'"
+    echo "   • Herdr supervisor (if running): 'jl herdr-down && jl herdr-up'"
 
 # Spawn an agent into a supervised Herdr workspace pane (e.g. jl herdr-spawn claude or jl herdr-spawn agy)
 herdr-spawn AGENT *ARGS:
