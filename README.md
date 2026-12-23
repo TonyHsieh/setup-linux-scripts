@@ -733,14 +733,9 @@ home-manager switch --generation <ID>
 
 ## ⚠️ 8. Legacy Scripts Archive (v1.x)
 
-The original procedural scripts and templates are archived under [`legacy/`](legacy/README.md) for historical reference:
-- [`legacy/install-dev-env.sh`](legacy/install-dev-env.sh)
-- [`legacy/install-local-services.sh`](legacy/install-local-services.sh)
-- [`legacy/uninstall-dev-env.sh`](legacy/uninstall-dev-env.sh)
+The pre-Nix v1.x procedural scripts have been pruned from the working tree and are preserved permanently in Git history for reference.
 
-> [!CAUTION]
-> **Do not run `legacy/uninstall-dev-env.sh` on an active Nix installation.**  
-> It was designed for the imperative v1.x setup and will delete or unlink active Home Manager symlinks. To safely detect and prune legacy v1.x artifacts without harming your declarative environment, simply run [`./bootstrap.sh --cleanup`](bootstrap.sh) (see [Section 2](#-installing-over-an-existing-version-or-upgrading)).
+To safely detect and remove any legacy v1.x host artifacts without harming your declarative Nix environment, run [`./bootstrap.sh --cleanup`](bootstrap.sh) (see [Section 2](#-installing-over-an-existing-version-or-upgrading)).
 
 ---
 
