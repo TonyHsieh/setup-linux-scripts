@@ -111,7 +111,13 @@ echo "   ✓ New auth key generated (${NEW_AUTH_KEY:0:15}...)"
 
 # 3. Create unencrypted payload in memory / temp file and encrypt with SOPS
 TEMP_RAW="$(mktemp /tmp/ts-secret-XXXXXX.yaml)"
-trap 'rm -f "${TEMP_RAW}"' EXIT
+TEMP_ENC=""
+cleanup() {
+  if [ -n "${TEMP_RAW:-}" ]; then rm -f "${TEMP_RAW}"; fi
+  if [ -n "${TEMP_ENC:-}" ]; then rm -f "${TEMP_ENC}"; fi
+}
+trap cleanup EXIT
+chmod 600 "${TEMP_RAW}"
 
 cat << EOF > "${TEMP_RAW}"
 tailscale:
@@ -121,7 +127,16 @@ tailscale:
 EOF
 
 mkdir -p "${REPO_ROOT}/secrets"
-sops --filename-override "secrets/tailscale.enc.yaml" --encrypt "${TEMP_RAW}" > "${SECRET_FILE}"
+TEMP_ENC="$(mktemp "${REPO_ROOT}/secrets/.tailscale.enc.yaml.XXXXXX")"
+if ! sops --filename-override "secrets/tailscale.enc.yaml" --encrypt "${TEMP_RAW}" > "${TEMP_ENC}"; then
+  echo "❌ SOPS encryption failed; existing ${SECRET_FILE} was preserved." >&2
+  exit 1
+fi
+if [ ! -s "${TEMP_ENC}" ]; then
+  echo "❌ SOPS encryption produced empty output; existing ${SECRET_FILE} was preserved." >&2
+  exit 1
+fi
+mv -f "${TEMP_ENC}" "${SECRET_FILE}"
 rm -f "${TEMP_RAW}"
 echo "   ✓ Re-encrypted ${SECRET_FILE} with SOPS multi-recipient keys"
 
