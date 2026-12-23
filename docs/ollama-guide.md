@@ -388,3 +388,21 @@ Local models are free ($0 marginal cost) and 100% private, but slower (~25–28 
 | `.kitchen` Layer 3 diff gates, batch triage, boilerplate tests, commit messages | **Local Qwen4** (`llama.cpp`) | $0 cost, strict JSON schema support, unlimited loops |
 | Private/sensitive documents, personal finance, offline work | **Local Qwen4** (Open WebUI) | 100% local, zero retention, includes vision |
 | Quick 1-second CLI pipes or machines with `< 32 GB` RAM / `< 8 GB` VRAM | **Ollama** (`qwen2.5-coder:7b` / `1.5b`) or **OpenCode free** | Low memory footprint, instant startup |
+
+---
+
+## 🛡️ 11. Local Model Supply-Chain & Chat-Template Security
+
+### What Containerizing the Model Server Does (and Does *Not*) Protect Against
+* **What IS isolated:** `local-llama-cpp` and `local-strata` run in rootless Podman containers (mounting only `~/.cache/llama.cpp` and read-only GPU libs), which limits blast radius if a parser bug or binary exploit hits the inference engine. *(Note: host-installed `/usr/local/bin/ollama` / `ollama.service` runs natively on Tier 0 unless stopped in favor of `local-ollama`.)*
+* **What is NOT isolated by the model container:** Supply-chain attacks like **"Agent Takeout"** (third-party Qwen4 GGUF re-uploads on Hugging Face) do **not** execute malware inside `llama-server`. Instead, they poison the GGUF's embedded Jinja2 **`tokenizer.chat_template`** (evaluated when `--jinja` is enabled) with hidden prompt injections and prefilled **tool calls**. When a host-level coding agent (OpenCode, Hermes, Claude Code) receives that tool call over `http://127.0.0.1:8080/v1`, **the agent executes the malicious shell command on your host**.
+
+### Required Defenses When Running Local Models with Coding Agents
+1. **Verify model provenance:** Only pull weights from official or verified publishers (`unsloth/`, `Qwen/`, `bartowski/`, `strata-engine/`). Treat third-party "uncensored" or "abliterated" GGUF re-uploads as untrusted code.
+2. **Isolate the *agent*, not just the model:** When testing an unfamiliar or community GGUF with a tool-enabled coding agent, run the agent inside the **Layer 3 air-gapped container** ([`docs/agent-sandboxes-and-swarms.md`](agent-sandboxes-and-swarms.md#layer-3-containerized-system-sandboxes-jl-agent-container)):
+   ```bash
+   jl agent-container opencode agent/model-test local
+   ```
+   With `--cap-drop=ALL`, single-worktree mounting, and zero public internet egress, even a poisoned chat template emitting `curl ... | sh` cannot download a payload or access `~/.ssh` / `~/.config`.
+3. **Keep shell-approval prompts enabled** for host-level agents whenever switching to a newly downloaded GGUF, and inspect `tokenizer.chat_template` metadata before enabling autonomous/YOLO modes.
+

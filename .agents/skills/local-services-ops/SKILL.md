@@ -3,9 +3,11 @@ name: local-services-ops
 description: >-
   Operational runbook and conventions for the local-services Podman/Traefik mesh
   (local-services/justfile, docker-compose.yml, Traefik *.localhost routes,
-  Open WebUI, and llama.cpp / Qwen4). Use when adding or modifying `jl up-*`
-  recipes, debugging `*.localhost` connection errors, fixing missing models in
-  Open WebUI, or troubleshooting containerized llama.cpp downloads and speed.
+  Open WebUI, llama.cpp / Qwen4, Strata CUDA MoE, jl bench-llm, and local vs.
+  cloud OpenAI routing). Use when adding or modifying `jl up-*` recipes, debugging
+  `*.localhost` connection errors, fixing missing models in Open WebUI, isolating
+  projects from global OPENAI_BASE_URL redirects, benchmarking or securing
+  containerized llama.cpp / Strata MoE inference, or running aligned Nix/HM upgrades.
 ---
 
 # Local Services Operations & Conventions
@@ -61,3 +63,61 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
   `--load-mode none --lazy-mode auto` with `--moe-cache-mib 2048`, the first request pays
   a one-time cold disk/MoE-cache warmup penalty. Check `nvidia-smi` (confirm VRAM usage)
   and `tg_3s` in `podman logs local-llama-cpp` before diagnosing slowness.
+
+## 4. Mutual Exclusion & Strata (`local-strata`) Conventions
+
+- **8 GiB VRAM & Port `8080` Exclusivity:** `local-ollama`, `local-llama-cpp`, and
+  `local-strata` cannot run simultaneously on an 8 GiB GPU (or ~24 GiB WSL2 RAM).
+  Every GPU LLM `up-*` recipe must stop the other two before starting.
+- **Reusing Cached GGUFs in Strata:** Mount `~/.cache/llama.cpp:/llama-cache:ro` and
+  resolve `STRATA_MODEL_PATH` to the snapshot subdirectory (`refs/main`). Always keep
+  `STRATA_MODEL` set—Strata only follows Hugging Face snapshot symlinks to `blobs/`
+  when `MODEL` is explicitly provided.
+- **API Keys (No Secrets in Git):** Leave `API_KEY` empty in `docker-compose.yml` so
+  Strata auto-generates and persists a key in `strata-data:/data`. Retrieve it with
+  `jl strata-key` (`podman exec local-strata strata launch --show-key --preset docker`).
+- **Container & Driver Settings:** Keep `ulimits.memlock: -1`, `shm_size: 2gb`, and
+  `stop_grace_period: 2m` (prevents exit 137 during model unload). Use `:latest-cuda13`
+  when host NVIDIA driver ≥ 580 (`nvidia-smi`), `:latest-cuda12` otherwise.
+
+## 5. Benchmarking Local MoE Engines (`jl bench-llm`)
+
+- Use `jl bench-llm` (`scripts/bench-llm.py`, Python stdlib only) to compare
+  `local-llama-cpp` vs. `local-strata` on `http://127.0.0.1:8080/v1` (auto-fetches
+  Strata's bearer key when `local-strata` is active).
+- Always discard Run #1 (cold disk + cold MoE VRAM cache warmup), average warm runs,
+  and test both short (~100 tok) and long (~4K tok) prompts with `temperature: 0`.
+- Watch `nvidia-smi`: on WSL2, hitting ≥95% VRAM silently spills into Windows shared
+  GPU memory over PCIe and halves `tok/s` without throwing CUDA OOM.
+
+## 6. Per-Project Cloud OpenAI vs. Global Local Redirect (`~/.bashrc.local`)
+
+- `~/.bashrc.local` may export `OPENAI_BASE_URL="http://localhost:11434/v1"` and
+  `OPENAI_API_KEY="ollama"`, which silently intercepts projects that load `.env` via
+  `os.environ.setdefault(...)`.
+- To keep a specific project on **cloud OpenAI** without modifying `~/.bashrc.local`,
+  add to that project's `.envrc` (and run `direnv allow`):
+  ```bash
+  unset OPENAI_BASE_URL
+  unset OPENAI_API_BASE
+  unset OPENAI_API_KEY
+  dotenv_if_exists
+  ```
+  `direnv` automatically restores the global local redirect when leaving the directory.
+
+## 7. Local Model Supply-Chain & Chat-Template Security
+
+- Containerizing `local-llama-cpp` / `local-strata` does **not** protect against
+  poisoned GGUF `tokenizer.chat_template` injections (evaluated via `--jinja`), which
+  return malicious tool calls executed by **host-level** coding agents.
+- Require verified model publishers (`unsloth/`, `Qwen/`, `bartowski/`, `strata-engine/`)
+  for host agents; when testing untrusted/community GGUFs, isolate the **agent** in
+  Layer 3 air-gapped mode (`jl agent-container <agent> <branch> local`).
+
+## 8. Aligned Nixpkgs + Home Manager Upgrades
+
+- **AI agents only:** `jl update-agents` bumps `llm-agents` alone (preserves
+  `cache.numtide.com`).
+- **Aligned Nixpkgs + Home Manager bump:** Run `nix flake update nixpkgs home-manager`
+  followed by `jl switch` to avoid `Home Manager version X and Nixpkgs version Y`
+  mismatch warnings.

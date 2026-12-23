@@ -88,7 +88,10 @@ jl agent-container hermes agent/untrusted-task local gvisor
 | **Public Internet** | ❌ Completely blocked (`--dns=127.0.0.1`) | ✅ Allowed (HTTPS outbound) |
 | **Inference Source** | Local Ollama container (`http://local-ollama:11434`) | Cloud APIs (Gemini, Anthropic, OpenRouter) + Local Ollama fallback |
 | **Credential Handling** | Zero API keys required | In-memory scoped tokens injected; raw host secret files remain unmounted |
-| **Best For** | Offline work, proprietary code, air-gapped tasks | Complex multi-file reasoning requiring frontier cloud models |
+| **Best For** | Offline work, proprietary code, air-gapped tasks, **testing untrusted/community local GGUFs** | Complex multi-file reasoning requiring frontier cloud models |
+
+> [!WARNING]
+> **Why Layer 3 Matters Even for Containerized Local Models:** Running `llama.cpp` or `Strata` in Podman does **not** stop poisoned GGUF Jinja2 chat templates (e.g., third-party Hugging Face re-uploads injecting malicious tool calls via `--jinja`). The inference server only returns JSON; an unsandboxed host agent is what executes the shell command. Always use `MODE="local"` (air-gapped, `--cap-drop=ALL`) when pointing a coding agent at unverified community weights. See **[Local Model Supply-Chain & Chat-Template Security](ollama-guide.md#-11-local-model-supply-chain--chat-template-security)**.
 
 ---
 

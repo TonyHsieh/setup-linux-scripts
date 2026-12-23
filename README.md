@@ -65,7 +65,7 @@ This repository adheres to strict architectural boundaries governing how tools a
 - **[`AGENTS.md`](AGENTS.md)** — Repository operating rules & prompt injections for autonomous agents
 - **[`docs/prime-directives.md`](docs/prime-directives.md)** — Architectural Prime Directives manifesto
 - **[`docs/agent-skills-and-plugins.md`](docs/agent-skills-and-plugins.md)** — Declarative agent skills (`pstack`) & native lifecycle plugins (`ponytail`)
-- **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, and Hermes Kanban swarms
+- **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, untrusted-model isolation, and Hermes Kanban swarms
 - **[`docs/agent-sandbox-k8s-roadmap.md`](docs/agent-sandbox-k8s-roadmap.md)** — Evolution from local Podman to GitOps Kubernetes (ArgoCD + Kargo)
 - **[`docs/hp-envy-cachyos.md`](docs/hp-envy-cachyos.md)** — HP ENVY Notebook (`envy`, CachyOS) Tier 0 Wi-Fi, lid-open `rfkill`, Intel 3165, and `systemd-resolved` hardware fixes
 
@@ -648,7 +648,7 @@ git pull && jl sync-auth-key && jl up-remote
 > * **Tailscale & SOPS Deep Dive (What & Why)**: **[docs/tailscale-auth-key-rotator.md](docs/tailscale-auth-key-rotator.md)** (envelope encryption, GitHub Actions rotation, and [new-machine onboarding](docs/tailscale-auth-key-rotator.md#-step-by-step-onboarding-a-brand-new-machine)).
 > * **Remote HTTPS Endpoints & Sidecars**: **[docs/tailscale-ingress.md](docs/tailscale-ingress.md)** (Port 443 MagicDNS routing and `TS_MACHINE_ID`).
 > * **Zero-Trust SSH & Remote Desktop**: **[docs/tailscale-ssh.md](docs/tailscale-ssh.md)** (`jl up-ssh`) and **[docs/remote-desktop.md](docs/remote-desktop.md)** (`jl up-desktop`).
-> * **Local Services, Ollama & Qwen4 (`llama.cpp` CUDA)**: **[docs/local-services.md](docs/local-services.md)**, **[docs/ollama-guide.md](docs/ollama-guide.md)**, and **[Hybrid CPU/GPU MoE Guide (Qwen4-35B-A3B)](docs/ollama-guide.md#-9-hybrid-cpugpu-moe-inference-via-llamacpp-qwen4-35b-a3b)**.
+> * **Local Services, Ollama & Qwen4 (`llama.cpp` CUDA)**: **[docs/local-services.md](docs/local-services.md)**, **[docs/ollama-guide.md](docs/ollama-guide.md)**, **[Hybrid CPU/GPU MoE Guide (Qwen4-35B-A3B)](docs/ollama-guide.md#-9-hybrid-cpugpu-moe-inference-via-llamacpp-qwen4-35b-a3b)**, and **[Local Model Supply-Chain & Chat-Template Security](docs/ollama-guide.md#-11-local-model-supply-chain--chat-template-security)**.
 
 ---
 
