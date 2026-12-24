@@ -1408,7 +1408,7 @@ control-plane-remote-up: _require-control-plane check-runtime
         fi
     done
     echo "==> 🌐 Starting Control Plane Tailscale ingress sidecars (litellm, git, affine, hermes, grafana)..."
-    TS_AUTHKEY="$TS_AUTHKEY" {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane-remote up -d
+    TS_AUTHKEY="$TS_AUTHKEY" {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane-remote up -d tailscale-litellm tailscale-git tailscale-affine tailscale-hermes tailscale-grafana
     unset TS_AUTHKEY
 
 # Stop Control Plane Tailscale ingress sidecars
