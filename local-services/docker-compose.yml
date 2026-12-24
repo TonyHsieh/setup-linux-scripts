@@ -12,6 +12,8 @@ services:
     image: docker.io/library/traefik:v3.0
     container_name: traefik-ingress
     restart: unless-stopped
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
     command:
       - "--api.insecure=true"
       - "--providers.docker=true"
@@ -23,6 +25,7 @@ services:
       - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.gpu.address=:8081"
     ports:
       - "80:80"       # Standard HTTP (http://app.localhost - no port number needed!)
       - "443:443"     # Standard HTTPS (https://app.localhost - no port number needed!)
@@ -96,6 +99,16 @@ services:
       - "traefik.http.routers.ollama.rule=Host(`ollama.localhost`)"
       - "traefik.http.routers.ollama.entrypoints=web,websecure"
       - "traefik.http.routers.ollama.tls=true"
+      - "traefik.http.routers.ollama.service=ollama"
+      - "traefik.http.routers.ollama-gpu.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.ollama-gpu.entrypoints=gpu"
+      - "traefik.http.routers.ollama-gpu.priority=100"
+      - "traefik.http.routers.ollama-gpu.service=ollama"
+      - "traefik.http.routers.ollama-gpu-local.rule=Host(`gpu.localhost`)"
+      - "traefik.http.routers.ollama-gpu-local.entrypoints=web,websecure"
+      - "traefik.http.routers.ollama-gpu-local.tls=true"
+      - "traefik.http.routers.ollama-gpu-local.priority=100"
+      - "traefik.http.routers.ollama-gpu-local.service=ollama"
       - "traefik.http.services.ollama.loadbalancer.server.port=11434"
       - "io.containers.autoupdate=registry"
 
@@ -165,6 +178,16 @@ services:
       - "traefik.http.routers.llama.rule=Host(`llama.localhost`)"
       - "traefik.http.routers.llama.entrypoints=web,websecure"
       - "traefik.http.routers.llama.tls=true"
+      - "traefik.http.routers.llama.service=llama"
+      - "traefik.http.routers.llama-gpu.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.llama-gpu.entrypoints=gpu"
+      - "traefik.http.routers.llama-gpu.priority=100"
+      - "traefik.http.routers.llama-gpu.service=llama"
+      - "traefik.http.routers.llama-gpu-local.rule=Host(`gpu.localhost`)"
+      - "traefik.http.routers.llama-gpu-local.entrypoints=web,websecure"
+      - "traefik.http.routers.llama-gpu-local.tls=true"
+      - "traefik.http.routers.llama-gpu-local.priority=100"
+      - "traefik.http.routers.llama-gpu-local.service=llama"
       - "traefik.http.services.llama.loadbalancer.server.port=8080"
       - "io.containers.autoupdate=registry"
 
@@ -207,6 +230,16 @@ services:
       - "traefik.http.routers.strata.rule=Host(`strata.localhost`)"
       - "traefik.http.routers.strata.entrypoints=web,websecure"
       - "traefik.http.routers.strata.tls=true"
+      - "traefik.http.routers.strata.service=strata"
+      - "traefik.http.routers.strata-gpu.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.strata-gpu.entrypoints=gpu"
+      - "traefik.http.routers.strata-gpu.priority=100"
+      - "traefik.http.routers.strata-gpu.service=strata"
+      - "traefik.http.routers.strata-gpu-local.rule=Host(`gpu.localhost`)"
+      - "traefik.http.routers.strata-gpu-local.entrypoints=web,websecure"
+      - "traefik.http.routers.strata-gpu-local.tls=true"
+      - "traefik.http.routers.strata-gpu-local.priority=100"
+      - "traefik.http.routers.strata-gpu-local.service=strata"
       - "traefik.http.services.strata.loadbalancer.server.port=8080"
       - "io.containers.autoupdate=registry"
 
@@ -450,6 +483,368 @@ services:
     labels:
       - "io.containers.autoupdate=registry"
 
+  # 🌐 Tailscale Ingress: Dynamic GPU Worker Endpoint (<id>-gpu.komodo-sole.ts.net -> active Strata / llama.cpp / Ollama)
+  tailscale-gpu:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: local-tailscale-gpu
+    restart: unless-stopped
+    profiles: ["remote", "gpu-remote", "all"]
+    hostname: "${TS_MACHINE_ID}-gpu"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - tailscale-gpu-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-gpu.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # ============================================================================
+  # 🏛️ v2.5 Always-On Control Plane & Observability (profiles: ["control-plane"])
+  # Single-leader stack deployed on Envy; workers never run this profile.
+  # ============================================================================
+
+  # 🔴 Redis 7 (Pinned: AFFiNE breaks on Redis 8 / redis:latest; DB 0 = AFFiNE, DB 1 = LiteLLM)
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: cp-redis
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    volumes:
+      - cp-redis-data:/data
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # 🐘 PostgreSQL 16 + pgvector (Shared by AFFiNE and Forgejo)
+  postgres:
+    image: docker.io/pgvector/pgvector:pg16
+    container_name: cp-postgres
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER:-controlplane}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD in sops/.env}
+      POSTGRES_DB: affine
+    volumes:
+      - cp-postgres-data:/var/lib/postgresql/data
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-controlplane} -d affine"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # 🧠 LiteLLM Gateway (Local GPU Worker -> Configurable Cloud/Subscription Fallback)
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: cp-litellm
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    depends_on:
+      - redis
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in sops/.env}
+      GPU_LAPTOP_BASE_URL: ${GPU_LAPTOP_BASE_URL:-http://gpu-laptop:8080/v1}
+      GPU_LAPTOP_API_KEY: ${GPU_LAPTOP_API_KEY:-local-no-key}
+      CLOUD_PRIMARY_MODEL: ${CLOUD_PRIMARY_MODEL:-gemini/gemini-2.5-pro}
+      CLOUD_PRIMARY_API_KEY: ${CLOUD_PRIMARY_API_KEY:-}
+      CLOUD_PRIMARY_API_BASE: ${CLOUD_PRIMARY_API_BASE:-}
+      CLOUD_SECONDARY_MODEL: ${CLOUD_SECONDARY_MODEL:-anthropic/claude-sonnet-4-5}
+      CLOUD_SECONDARY_API_KEY: ${CLOUD_SECONDARY_API_KEY:-}
+      CLOUD_SECONDARY_API_BASE: ${CLOUD_SECONDARY_API_BASE:-}
+      CLOUD_SUBSCRIPTION_MODEL: ${CLOUD_SUBSCRIPTION_MODEL:-openai/subscription-default}
+      CLOUD_SUBSCRIPTION_BASE_URL: ${CLOUD_SUBSCRIPTION_BASE_URL:-}
+      CLOUD_SUBSCRIPTION_API_KEY: ${CLOUD_SUBSCRIPTION_API_KEY:-sub-local}
+    volumes:
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/litellm/config.yaml:/app/config.yaml:ro"
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.litellm.rule=Host(`litellm.localhost`)"
+      - "traefik.http.routers.litellm.entrypoints=web,websecure"
+      - "traefik.http.routers.litellm.tls=true"
+      - "traefik.http.services.litellm.loadbalancer.server.port=4000"
+      - "io.containers.autoupdate=registry"
+
+  # 🦊 Forgejo Rootless (Internal Git System of Record; shares pgvector/pgvector:pg16)
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:15-rootless
+    container_name: cp-forgejo
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - FORGEJO__database__DB_TYPE=postgres
+      - FORGEJO__database__HOST=postgres:5432
+      - FORGEJO__database__NAME=forgejo
+      - FORGEJO__database__USER=${PG_USER:-controlplane}
+      - FORGEJO__database__PASSWD=${PG_PASSWORD:?set PG_PASSWORD in sops/.env}
+      - FORGEJO__server__ROOT_URL=https://git.${TAILNET_DOMAIN:-komodo-sole.ts.net}/
+      - FORGEJO__server__SSH_PORT=2222
+    ports:
+      - "${FORGEJO_SSH_BIND:-127.0.0.1}:2222:2222"
+    volumes:
+      - cp-forgejo-data:/var/lib/gitea
+      - cp-forgejo-config:/etc/gitea
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.forgejo.rule=Host(`git.localhost`)"
+      - "traefik.http.routers.forgejo.entrypoints=web,websecure"
+      - "traefik.http.routers.forgejo.tls=true"
+      - "traefik.http.services.forgejo.loadbalancer.server.port=3000"
+      - "io.containers.autoupdate=registry"
+
+  # 📝 AFFiNE Pre-Deploy Database Migration
+  affine_migration:
+    image: ghcr.io/toeverything/affine:stable
+    container_name: cp-affine-migration
+    profiles: ["control-plane"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: ["sh", "-c", "node ./scripts/self-host-predeploy.js"]
+    environment:
+      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:?set PG_PASSWORD in sops/.env}@postgres:5432/affine
+      REDIS_SERVER_HOST: redis
+    volumes:
+      - cp-affine-config:/root/.affine/config
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/root/.affine/config/config.json:ro"
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/app/config.json:ro"
+      - cp-affine-storage:/root/.affine/storage
+    networks:
+      - local-mesh
+
+  # 📝 AFFiNE Self-Hosted Workspace & Whiteboard (BYOK -> LiteLLM)
+  affine:
+    image: ghcr.io/toeverything/affine:stable
+    container_name: cp-affine
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    depends_on:
+      affine_migration:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:?set PG_PASSWORD in sops/.env}@postgres:5432/affine
+      REDIS_SERVER_HOST: redis
+    volumes:
+      - cp-affine-config:/root/.affine/config
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/root/.affine/config/config.json:ro"
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/app/config.json:ro"
+      - cp-affine-storage:/root/.affine/storage
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.affine.rule=Host(`affine.localhost`)"
+      - "traefik.http.routers.affine.entrypoints=web,websecure"
+      - "traefik.http.routers.affine.tls=true"
+      - "traefik.http.services.affine.loadbalancer.server.port=3010"
+      - "io.containers.autoupdate=registry"
+
+  # 📊 Phase 1.5 Observability: Prometheus
+  prometheus:
+    image: docker.io/prom/prometheus:latest
+    container_name: cp-prometheus
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    volumes:
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - cp-prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=30d"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # 🔎 Phase 1.5 Observability: Blackbox Exporter (HTTP/TCP Service Probes)
+  blackbox:
+    image: docker.io/prom/blackbox-exporter:latest
+    container_name: cp-blackbox
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    volumes:
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # 🌐 Phase 1.5 Observability: Tailscale API Exporter (Tailnet Inventory & Keys)
+  tailscale-exporter:
+    image: ghcr.io/adinhodovic/tailscale-exporter:latest
+    container_name: cp-tailscale-exporter
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    environment:
+      TAILSCALE_TAILNET: ${TAILSCALE_TAILNET:?set TAILSCALE_TAILNET in sops/.env}
+      TAILSCALE_OAUTH_CLIENT_ID: ${TS_OAUTH_CLIENT_ID:?set TS_OAUTH_CLIENT_ID in sops/.env}
+      TAILSCALE_OAUTH_CLIENT_SECRET: ${TS_OAUTH_CLIENT_SECRET:?set TS_OAUTH_CLIENT_SECRET in sops/.env}
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  # 📈 Phase 1.5 Observability: Grafana OSS (Dashboards 24177/24178 + Weather Map)
+  grafana:
+    image: docker.io/grafana/grafana-oss:latest
+    container_name: cp-grafana
+    profiles: ["control-plane"]
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.${TAILNET_DOMAIN:-komodo-sole.ts.net}/
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in sops/.env}
+    volumes:
+      - cp-grafana-data:/var/lib/grafana
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`grafana.localhost`)"
+      - "traefik.http.routers.grafana.entrypoints=web,websecure"
+      - "traefik.http.routers.grafana.tls=true"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+      - "io.containers.autoupdate=registry"
+
+  # 🌐 Control-Plane Tailscale Ingress Sidecars (profiles: ["control-plane-remote"])
+  tailscale-litellm:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: cp-tailscale-litellm
+    profiles: ["control-plane-remote"]
+    restart: unless-stopped
+    hostname: "litellm"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - cp-tailscale-litellm-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-litellm.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  tailscale-git:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: cp-tailscale-git
+    profiles: ["control-plane-remote"]
+    restart: unless-stopped
+    hostname: "git"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - cp-tailscale-git-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-git.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  tailscale-affine:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: cp-tailscale-affine
+    profiles: ["control-plane-remote"]
+    restart: unless-stopped
+    hostname: "affine"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - cp-tailscale-affine-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-affine.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  tailscale-hermes:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: cp-tailscale-hermes
+    profiles: ["control-plane-remote"]
+    restart: unless-stopped
+    hostname: "hermes"
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - cp-tailscale-hermes-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-hermes.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
+  tailscale-grafana:
+    image: docker.io/tailscale/tailscale:latest
+    container_name: cp-tailscale-grafana
+    profiles: ["control-plane-remote"]
+    restart: unless-stopped
+    hostname: "grafana"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+      - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---reset}
+    volumes:
+      - cp-tailscale-grafana-state:/var/lib/tailscale
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-grafana.json:/config/serve.json:ro"
+    networks:
+      - local-mesh
+    labels:
+      - "io.containers.autoupdate=registry"
+
 volumes:
   postgres-data:
   ollama-models:
@@ -464,6 +859,20 @@ volumes:
   tailscale-books-state:
   tailscale-plex-state:
   tailscale-desktop-state:
+  tailscale-gpu-state:
+  cp-redis-data:
+  cp-postgres-data:
+  cp-forgejo-data:
+  cp-forgejo-config:
+  cp-affine-config:
+  cp-affine-storage:
+  cp-prometheus-data:
+  cp-grafana-data:
+  cp-tailscale-litellm-state:
+  cp-tailscale-git-state:
+  cp-tailscale-affine-state:
+  cp-tailscale-hermes-state:
+  cp-tailscale-grafana-state:
 
 
 

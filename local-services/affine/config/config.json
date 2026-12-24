@@ -1,0 +1,13 @@
+{
+  "deployment": {
+    "type": "selfhosted"
+  },
+  "copilot": {
+    "enabled": true,
+    "byok": {
+      "enabled": true,
+      "allowCustomEndpoint": true,
+      "allowPrivateEndpoint": true
+    }
+  }
+}

@@ -1,0 +1,70 @@
+# ==============================================================================
+# LiteLLM Gateway Configuration (v2.5 Always-On Control Plane)
+# Failover chain: Local GPU Worker (Tailscale) -> Subscription Bridge / Cloud APIs
+# ==============================================================================
+
+model_list:
+  # 1. Local GPU Worker (Intermittent 8GB VRAM laptop over Tailscale, e.g. Strata/llama.cpp)
+  - model_name: tier-local
+    litellm_params:
+      model: openai/qwen4-35b-a3b
+      api_base: os.environ/GPU_LAPTOP_BASE_URL
+      api_key: os.environ/GPU_LAPTOP_API_KEY
+      timeout: 60
+
+  # 1b. Optional Additional GPU Worker (uncomment when a second GPU host joins the Tailnet;
+  #     pass GPU_WORKER_2_BASE_URL & GPU_WORKER_2_API_KEY in docker-compose.yml + SOPS.
+  #     Same model_name ("tier-local") = load-balance/failover; distinct name = strict priority.)
+  # - model_name: tier-local
+  #   litellm_params:
+  #     model: openai/qwen4-35b-a3b
+  #     api_base: os.environ/GPU_WORKER_2_BASE_URL
+  #     api_key: os.environ/GPU_WORKER_2_API_KEY
+  #     timeout: 60
+
+  # 2. Optional Flat-Rate Subscription Tier ($20/mo or $100/mo via OpenAI-compatible OAuth/CLI bridge)
+  #    Set CLOUD_SUBSCRIPTION_BASE_URL & CLOUD_SUBSCRIPTION_API_KEY via SOPS/.env to activate
+  - model_name: tier-cloud-sub
+    litellm_params:
+      model: os.environ/CLOUD_SUBSCRIPTION_MODEL
+      api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
+      api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
+      timeout: 120
+
+  # 3. Configurable Primary Cloud API (swap provider via CLOUD_PRIMARY_MODEL + key in SOPS/.env)
+  #    Examples: gemini/gemini-2.5-pro, anthropic/claude-sonnet-4-5, openrouter/deepseek/deepseek-r1
+  - model_name: tier-cloud
+    litellm_params:
+      model: os.environ/CLOUD_PRIMARY_MODEL
+      api_key: os.environ/CLOUD_PRIMARY_API_KEY
+      api_base: os.environ/CLOUD_PRIMARY_API_BASE
+      timeout: 120
+
+  # 4. Configurable Secondary Cloud API (used if Primary hits 429 rate-limit or outage)
+  - model_name: tier-cloud-backup
+    litellm_params:
+      model: os.environ/CLOUD_SECONDARY_MODEL
+      api_key: os.environ/CLOUD_SECONDARY_API_KEY
+      api_base: os.environ/CLOUD_SECONDARY_API_BASE
+      timeout: 120
+
+router_settings:
+  allowed_fails: 1        # Fail fast if GPU laptop is asleep or subscription hits quota
+  cooldown_time: 120      # Skip sleeping laptop / rate-limited tier for 2 minutes
+  redis_host: redis
+  redis_port: 6379
+  redis_db: 1             # Isolated from AFFiNE on Redis DB 0
+
+  # Failover chain: Local GPU -> Primary Cloud -> Secondary Cloud
+  # (If using a subscription bridge as primary fallback, point clients at tier-cloud-sub
+  #  or add "tier-cloud-sub" ahead of "tier-cloud" once CLOUD_SUBSCRIPTION_BASE_URL is live.)
+  fallbacks:
+    - tier-local: ["tier-cloud", "tier-cloud-backup"]
+    - tier-cloud-sub: ["tier-cloud", "tier-cloud-backup"]
+    - tier-cloud: ["tier-cloud-backup"]
+
+  context_window_fallbacks:
+    - tier-local: ["tier-cloud", "tier-cloud-backup"]
+
+litellm_settings:
+  callbacks: ["prometheus"]   # Exposes /metrics for Grafana failover & spend tracking

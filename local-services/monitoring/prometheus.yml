@@ -1,0 +1,36 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "tailscale-api"
+    static_configs:
+      - targets: ["tailscale-exporter:8080"]
+
+  - job_name: "tailscale-clients"
+    static_configs:
+      - targets:
+          - "envy:5253"
+          - "gpu-laptop:5253"
+
+  - job_name: "blackbox-services"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://litellm:4000/health/liveliness
+          - http://forgejo:3000/api/healthz
+          - http://affine:3010/
+          - http://host.containers.internal:9120/
+          - http://gpu-laptop:8080/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  - job_name: "litellm"
+    static_configs:
+      - targets: ["litellm:4000"]

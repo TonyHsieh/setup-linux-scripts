@@ -80,6 +80,14 @@ logs service="": check-runtime
 # --- 🦙 Ollama Local LLM Inference Engine Tasks ---
 # Start Ollama Local LLM service (https://ollama.localhost)
 up-llm:
+    @if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then \
+        echo "==> Stopping local-strata so Ollama gets exclusive 8GB VRAM..."; \
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile strata stop strata; \
+    fi
+    @if {{CONTAINER_CMD}} ps -q -f name=local-llama-cpp 2>/dev/null | grep -q .; then \
+        echo "==> Stopping local-llama-cpp so Ollama gets exclusive 8GB VRAM..."; \
+        {{COMPOSE_CMD}} {{COMPOSE_GPU_FILES}} --profile qwen4 stop llama-cpp; \
+    fi
     @if curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then \
         echo "✅ Ollama is ALREADY running on the host (port 11434) with native GPU acceleration!"; \
         echo "👉 Endpoint: http://localhost:11434 (OpenAI API: http://localhost:11434/v1)"; \
@@ -520,7 +528,44 @@ rotate-auth-key *ARGS:
 # Stop Tailscale remote mesh ingress
 down-remote:
     @echo "==> Stopping Tailscale remote mesh ingress..."
-    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile remote stop tailscale-pdf tailscale-chat tailscale-traefik tailscale-ollama tailscale-books tailscale-plex tailscale-desktop
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile remote stop tailscale-pdf tailscale-chat tailscale-traefik tailscale-ollama tailscale-books tailscale-plex tailscale-desktop tailscale-gpu
+
+# Start dedicated GPU worker Tailscale ingress (<id>-gpu.komodo-sole.ts.net -> active Strata / llama.cpp / Ollama)
+up-gpu-remote: ensure-traefik
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DIR="{{justfile_directory()}}"
+    ENV_FILE="$DIR/.env"
+    if [ ! -f "$ENV_FILE" ] && [ -f "${HOME}/.local/share/local-services/.env" ]; then
+        cp "${HOME}/.local/share/local-services/.env" "$ENV_FILE"
+        chmod 600 "$ENV_FILE"
+    fi
+    TS_MACHINE_ID="$(grep '^TS_MACHINE_ID=' "$ENV_FILE" 2>/dev/null | cut -d'=' -f2 | tr -d ' "\r' || true)"
+    export TS_MACHINE_ID="${TS_MACHINE_ID:-laptop}"
+    TS_AUTHKEY=""
+    for d in "$DIR/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+        SECRET_FILE="$d/secrets/tailscale.enc.yaml"
+        if [ -f "$SECRET_FILE" ]; then
+            if [ -z "${SOPS_AGE_KEY_FILE:-}" ]; then
+                if [ -f "${HOME}/.config/sops/age/keys.txt" ]; then
+                    export SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/keys.txt"
+                elif [ -f "${HOME}/.ssh/id_ed25519" ]; then
+                    export SOPS_AGE_KEY_FILE="${HOME}/.ssh/id_ed25519"
+                fi
+            fi
+            TS_AUTHKEY="$(sops --decrypt --extract '["tailscale"]["auth_key"]' "$SECRET_FILE" 2>/dev/null || true)"
+            [ -n "$TS_AUTHKEY" ] && break
+        fi
+    done
+    echo "==> 🌐 Starting dynamic GPU worker Tailscale ingress (${TS_MACHINE_ID}-gpu)..."
+    TS_AUTHKEY="$TS_AUTHKEY" TS_MACHINE_ID="$TS_MACHINE_ID" {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile gpu-remote up -d tailscale-gpu
+    unset TS_AUTHKEY
+    echo "👉 Dynamic GPU Endpoint: https://${TS_MACHINE_ID}-gpu.komodo-sole.ts.net/v1  (local: https://gpu.localhost)"
+
+# Stop dedicated GPU worker Tailscale ingress
+down-gpu-remote: check-runtime
+    @echo "==> Stopping local-tailscale-gpu..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile gpu-remote stop tailscale-gpu
 
 # --- 🖥️ Remote Desktop Management (RDP / Screen Sharing) ---
 # Set up and enable host Remote Desktop server (krdp / macOS Screen Sharing)
@@ -603,7 +648,7 @@ test-remote:
 
 # Check Tailscale mesh connection status across dedicated nodes
 remote-status:
-    @for node in local-tailscale-pdf local-tailscale-chat local-tailscale-traefik local-tailscale-ollama local-tailscale-books local-tailscale-plex local-tailscale-desktop; do \
+    @for node in local-tailscale-pdf local-tailscale-chat local-tailscale-traefik local-tailscale-ollama local-tailscale-books local-tailscale-plex local-tailscale-desktop local-tailscale-gpu; do \
         if {{CONTAINER_CMD}} ps -q -f name=$$node 2>/dev/null | grep -q .; then \
             echo "==> Node: $$node"; \
             {{CONTAINER_CMD}} exec $$node tailscale status; \
@@ -623,6 +668,7 @@ remote-info:
     BOOKS_NAME=$({{CONTAINER_CMD}} exec local-tailscale-books tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty'); BOOKS_NAME="${BOOKS_NAME%.}"; \
     PLEX_NAME=$({{CONTAINER_CMD}} exec local-tailscale-plex tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty'); PLEX_NAME="${PLEX_NAME%.}"; \
     DESKTOP_NAME=$({{CONTAINER_CMD}} exec local-tailscale-desktop tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty'); DESKTOP_NAME="${DESKTOP_NAME%.}"; \
+    GPU_NAME=$({{CONTAINER_CMD}} exec local-tailscale-gpu tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty'); GPU_NAME="${GPU_NAME%.}"; \
     if [ -n "$SUFFIX" ]; then \
         echo "Tailnet Domain: $SUFFIX"; \
         echo ""; \
@@ -631,6 +677,7 @@ remote-info:
         [ -n "$CHAT_NAME" ] && echo "  • Open WebUI (AI Chat):   https://$CHAT_NAME"; \
         [ -n "$TRAEFIK_NAME" ] && echo "  • Traefik Dashboard:      https://$TRAEFIK_NAME"; \
         [ -n "$OLLAMA_NAME" ] && echo "  • Ollama LLM API:         https://$OLLAMA_NAME"; \
+        [ -n "$GPU_NAME" ] && echo "  • Dynamic GPU Worker:     https://$GPU_NAME/v1"; \
         [ -n "$BOOKS_NAME" ] && echo "  • Ubooquity (Books):      https://$BOOKS_NAME"; \
         [ -n "$PLEX_NAME" ] && echo "  • Plex Media Server:      https://$PLEX_NAME"; \
         [ -n "$DESKTOP_NAME" ] && echo "  • Remote Desktop (Web):   https://$DESKTOP_NAME"; \
@@ -642,7 +689,7 @@ remote-info:
 
 # Show Tailscale login link if any container is waiting for authorization
 remote-auth:
-    @for node in local-tailscale-pdf local-tailscale-chat local-tailscale-traefik local-tailscale-ollama local-tailscale-books local-tailscale-plex local-tailscale-desktop; do \
+    @for node in local-tailscale-pdf local-tailscale-chat local-tailscale-traefik local-tailscale-ollama local-tailscale-books local-tailscale-plex local-tailscale-desktop local-tailscale-gpu; do \
         if {{CONTAINER_CMD}} ps -q -f name=$$node 2>/dev/null | grep -q .; then \
             if {{CONTAINER_CMD}} logs $$node 2>&1 | grep -q "To authenticate, visit:"; then \
                 echo "==> Authorization required for $$node:"; \
@@ -655,7 +702,7 @@ remote-auth:
 certs:
     @echo "==> Generating wildcard SSL certificates for *.localhost..."
     @mkdir -p {{justfile_directory()}}/certs
-    mkcert -cert-file {{justfile_directory()}}/certs/local-cert.pem -key-file {{justfile_directory()}}/certs/local-key.pem "*.localhost" "localhost" "pdf.localhost" "traefik.localhost" "ollama.localhost" "chat.localhost" "books.localhost" "books-admin.localhost" "ubooquity.localhost" "kavita.localhost" "plex.localhost" "127.0.0.1" "::1"
+    mkcert -cert-file {{justfile_directory()}}/certs/local-cert.pem -key-file {{justfile_directory()}}/certs/local-key.pem "*.localhost" "localhost" "pdf.localhost" "traefik.localhost" "ollama.localhost" "gpu.localhost" "chat.localhost" "books.localhost" "books-admin.localhost" "ubooquity.localhost" "kavita.localhost" "plex.localhost" "litellm.localhost" "git.localhost" "affine.localhost" "hermes.localhost" "grafana.localhost" "127.0.0.1" "::1"
     @if [ "{{CONTAINER_CMD}}" != "none" ] && {{CONTAINER_CMD}} ps -q -f name=traefik-ingress 2>/dev/null | grep -q .; then \
         echo "==> Reloading Traefik to apply updated certificates..."; \
         {{CONTAINER_CMD}} restart traefik-ingress >/dev/null 2>&1 || true; \
@@ -1272,6 +1319,116 @@ kanban-swarm TARGET BOARD="default" WORKER="agy-neon-medium" VERIFIER="" SYNTHES
     echo "$SWARM_JSON" | jq .
     echo ""
     echo "✅ Swarm dispatched! View board with: jl kanban-board {{BOARD}}"
+
+# --- 🏛️ v2.5 Always-On Control Plane & Observability Tasks ---
+[private]
+_require-control-plane:
+    @grep -q '^NODE_ROLE=control-plane$' "$HOME/.config/setup-linux/node-role.env" 2>/dev/null \
+      || (echo "❌ ERROR: This host is not designated as control-plane. Run './bootstrap.sh --role control-plane'." && exit 1)
+
+# Start v2.5 Control Plane & Observability stack (Redis 7, Postgres+pgvector, LiteLLM, Forgejo, AFFiNE, Prometheus, Grafana)
+control-plane-up: _require-control-plane ensure-traefik
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DIR="{{justfile_directory()}}"
+
+    # Ephemerally decrypt secrets/control-plane.enc.yaml into memory (zero plaintext on disk)
+    if [ -z "${SOPS_AGE_KEY_FILE:-}" ]; then
+        if [ -f "${HOME}/.config/sops/age/keys.txt" ]; then
+            export SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/keys.txt"
+        elif [ -f "${HOME}/.ssh/id_ed25519" ]; then
+            export SOPS_AGE_KEY_FILE="${HOME}/.ssh/id_ed25519"
+        fi
+    fi
+
+    for d in "$DIR/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+        SECRET_FILE="$d/secrets/control-plane.enc.yaml"
+        if [ -f "$SECRET_FILE" ]; then
+            echo "==> 🔐 Decrypting secrets/control-plane.enc.yaml into memory via SOPS..."
+            set -a
+            # shellcheck disable=SC1090
+            source <(sops --decrypt --output-type dotenv "$SECRET_FILE")
+            set +a
+            break
+        fi
+    done
+
+    # Fallback: reuse existing Tailscale OAuth credentials from secrets/tailscale.enc.yaml if not overridden
+    if [ -z "${TS_OAUTH_CLIENT_ID:-}" ] || [ -z "${TS_OAUTH_CLIENT_SECRET:-}" ]; then
+        for d in "$DIR/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+            TS_SECRET_FILE="$d/secrets/tailscale.enc.yaml"
+            if [ -f "$TS_SECRET_FILE" ]; then
+                [ -z "${TS_OAUTH_CLIENT_ID:-}" ] && export TS_OAUTH_CLIENT_ID="$(sops --decrypt --extract '["tailscale"]["oauth_client_id"]' "$TS_SECRET_FILE" 2>/dev/null || true)"
+                [ -z "${TS_OAUTH_CLIENT_SECRET:-}" ] && export TS_OAUTH_CLIENT_SECRET="$(sops --decrypt --extract '["tailscale"]["oauth_client_secret"]' "$TS_SECRET_FILE" 2>/dev/null || true)"
+                break
+            fi
+        done
+    fi
+
+    echo "==> 🏛️  Starting v2.5 Control Plane & Observability stack via {{COMPOSE_CMD}}..."
+    {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane up -d
+    {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane ps
+
+# Stop v2.5 Control Plane & Observability stack
+control-plane-down: _require-control-plane check-runtime
+    @echo "==> Stopping v2.5 Control Plane & Observability stack..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile control-plane down
+
+# Start Control Plane Tailscale ingress sidecars (litellm, git, affine, hermes, grafana) using ephemeral SOPS auth key
+control-plane-remote-up: _require-control-plane check-runtime
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DIR="{{justfile_directory()}}"
+    TS_AUTHKEY=""
+    for d in "$DIR/.." "$HOME/setup-linux-scripts" "$HOME/_Projects/setup-linux-scripts"; do
+        SECRET_FILE="$d/secrets/tailscale.enc.yaml"
+        if [ -f "$SECRET_FILE" ]; then
+            if [ -z "${SOPS_AGE_KEY_FILE:-}" ]; then
+                if [ -f "${HOME}/.config/sops/age/keys.txt" ]; then
+                    export SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/keys.txt"
+                elif [ -f "${HOME}/.ssh/id_ed25519" ]; then
+                    export SOPS_AGE_KEY_FILE="${HOME}/.ssh/id_ed25519"
+                fi
+            fi
+            TS_AUTHKEY="$(sops --decrypt --extract '["tailscale"]["auth_key"]' "$SECRET_FILE" 2>/dev/null || true)"
+            [ -n "$TS_AUTHKEY" ] && break
+        fi
+    done
+    echo "==> 🌐 Starting Control Plane Tailscale ingress sidecars (litellm, git, affine, hermes, grafana)..."
+    TS_AUTHKEY="$TS_AUTHKEY" {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane-remote up -d
+    unset TS_AUTHKEY
+
+# Stop Control Plane Tailscale ingress sidecars
+control-plane-remote-down: _require-control-plane check-runtime
+    @echo "==> Stopping Control Plane Tailscale ingress sidecars..."
+    {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile control-plane-remote stop tailscale-litellm tailscale-git tailscale-affine tailscale-hermes tailscale-grafana
+
+# Show Control Plane role, containers, Hermes gateway unit, and Tailscale single-leader status
+control-plane-status:
+    @echo "=== Node Role ===" && cat "$HOME/.config/setup-linux/node-role.env" 2>/dev/null || echo "unset"
+    @echo "=== Containers ===" && {{COMPOSE_CMD}} -f {{justfile_directory()}}/docker-compose.yml --profile control-plane ps
+    @echo "=== Hermes Unit ===" && (systemctl --user is-active hermes-gateway.service 2>/dev/null || echo "inactive")
+    @echo "=== Tailscale Lead (tag:control-plane) ===" && (tailscale status --json 2>/dev/null | jq -r '[.Peer[]?, .Self] | .[] | select(.Tags[]? == "tag:control-plane") | "\(.HostName) (online=\(.Online))"' || echo "tailscale unavailable")
+
+# Enforce worker role safe-demotion on this host (disables local Hermes units, archives kanban.db, stops control-plane)
+worker-cleanup *ARGS:
+    @bash {{justfile_directory()}}/../bootstrap.sh --role worker {{ARGS}}
+
+# Run deterministic test gate & 2-strike escalation script (Phase 2 hook)
+gate card_id *test_cmd:
+    @bash {{justfile_directory()}}/../scripts/gate.sh "{{card_id}}" {{test_cmd}}
+
+# Trigger encrypted restic+rclone control-plane backup (Phase 3 hook)
+backup-now remote="gdrive:homelab-control-plane": _require-control-plane
+    @BACKUP_REMOTE="{{remote}}" bash {{justfile_directory()}}/../scripts/backup-control-plane.sh
+
+# Verify restic offsite backup integrity (5% data subset check)
+backup-check remote="gdrive:homelab-control-plane": _require-control-plane
+    @restic -r "rclone:{{remote}}" check --read-data-subset=5%
+
+# Run scratch restore verification test from offsite backup (Phase 3 hook)
+restore-test remote="gdrive:homelab-control-plane":
+    @BACKUP_REMOTE="{{remote}}" bash {{justfile_directory()}}/../scripts/restore-control-plane-test.sh
 
 # --- ❄️ Declarative Environment Lifecycle Tasks ---
 # Switch / activate declarative Home Manager environment (runs bootstrap.sh)

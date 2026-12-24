@@ -59,5 +59,19 @@
   xdg.dataFile."local-services/tailscale/serve-books.json".source = ../local-services/tailscale/serve-books.json;
   xdg.dataFile."local-services/tailscale/serve-plex.json".source = ../local-services/tailscale/serve-plex.json;
   xdg.dataFile."local-services/tailscale/serve-desktop.json".source = ../local-services/tailscale/serve-desktop.json;
+  xdg.dataFile."local-services/tailscale/serve-gpu.json".source = ../local-services/tailscale/serve-gpu.json;
+
+  # v2.5 Always-On Control Plane & Observability configs
+  xdg.dataFile."local-services/litellm/config.yaml".source = ../local-services/litellm/config.yaml;
+  xdg.dataFile."local-services/affine/config/config.json".source = ../local-services/affine/config/config.json;
+  xdg.dataFile."local-services/postgres/init-databases.sql".source = ../local-services/postgres/init-databases.sql;
+  xdg.dataFile."local-services/monitoring/prometheus.yml".source = ../local-services/monitoring/prometheus.yml;
+  xdg.dataFile."local-services/monitoring/blackbox.yml".source = ../local-services/monitoring/blackbox.yml;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/datasources/prometheus.yml".source = ../local-services/monitoring/grafana/provisioning/datasources/prometheus.yml;
+  xdg.dataFile."local-services/tailscale/serve-litellm.json".source = ../local-services/tailscale/serve-litellm.json;
+  xdg.dataFile."local-services/tailscale/serve-git.json".source = ../local-services/tailscale/serve-git.json;
+  xdg.dataFile."local-services/tailscale/serve-affine.json".source = ../local-services/tailscale/serve-affine.json;
+  xdg.dataFile."local-services/tailscale/serve-hermes.json".source = ../local-services/tailscale/serve-hermes.json;
+  xdg.dataFile."local-services/tailscale/serve-grafana.json".source = ../local-services/tailscale/serve-grafana.json;
 }
 

@@ -7,3 +7,36 @@ tls:
       defaultCertificate:
         certFile: /certs/local-cert.pem
         keyFile: /certs/local-key.pem
+
+http:
+  routers:
+    hermes:
+      rule: "Host(`hermes.localhost`)"
+      entryPoints:
+        - web
+        - websecure
+      tls: {}
+      service: hermes-host
+    gpu-host-ollama:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - gpu
+      priority: 1
+      service: host-ollama
+    gpu-host-ollama-local:
+      rule: "Host(`gpu.localhost`)"
+      entryPoints:
+        - web
+        - websecure
+      tls: {}
+      priority: 1
+      service: host-ollama
+  services:
+    hermes-host:
+      loadBalancer:
+        servers:
+          - url: "http://host.containers.internal:9120"
+    host-ollama:
+      loadBalancer:
+        servers:
+          - url: "http://host.containers.internal:11434"

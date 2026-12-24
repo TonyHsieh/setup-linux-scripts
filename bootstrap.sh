@@ -13,6 +13,10 @@ INSTALL_OFFICE=false
 UNINSTALL_OFFICE=false
 INSTALL_LLM=false
 INSTALL_HERDR=false
+NODE_ROLE="${NODE_ROLE:-}"
+FORCE_TAKEOVER="${FORCE_TAKEOVER:-false}"
+PURGE_CONTROL_PLANE="${PURGE_CONTROL_PLANE:-false}"
+ENABLE_TS_METRICS=false
 TARGET_OVERRIDE=""
 CLEANUP_MODE="prompt" # options: "prompt", "auto", "skip"
 
@@ -55,20 +59,40 @@ while [[ $# -gt 0 ]]; do
       TARGET_OVERRIDE="$2"
       shift 2
       ;;
+    --role)
+      NODE_ROLE="${2:?--role requires 'control-plane' or 'worker'}"
+      shift 2
+      ;;
+    --force-takeover)
+      FORCE_TAKEOVER="true"
+      shift
+      ;;
+    --purge-control-plane)
+      PURGE_CONTROL_PLANE="true"
+      shift
+      ;;
+    --with-tailscale-metrics)
+      ENABLE_TS_METRICS=true
+      shift
+      ;;
     -h|--help)
       echo "Usage: ./bootstrap.sh [OPTIONS] [PROFILE]"
       echo ""
       echo "Options:"
-      echo "  --build, --dry-run      Build the Home Manager generation without activating it"
-      echo "  --with-host-deps, --all Install host system prerequisites (Podman, port 80 sysctl, mkcert CA)"
-      echo "  --with-llm, --llm       Launch local Ollama LLM inference service (https://ollama.localhost)"
-      echo "  --with-herdr, --herdr   Install Herdr AI coding agent multiplexer & supervisor (hc)"
-      echo "  --with-office, --office Install local office suite (ONLYOFFICE Desktop Editors & Microsoft fonts)"
-      echo "  --uninstall-office      Uninstall ONLYOFFICE Desktop Editors and Microsoft fonts"
-      echo "  --cleanup, --clean      Automatically clean up detected legacy artifacts after verification"
-      echo "  --no-cleanup            Skip detection and cleanup of legacy deployment artifacts"
-      echo "  --profile <name>        Manually specify profile (wsl, wsl-thsieh, cachyos, cachyos-thsieh01, darwin)"
-      echo "  -h, --help              Show this help message"
+      echo "  --build, --dry-run          Build the Home Manager generation without activating it"
+      echo "  --with-host-deps, --all     Install host system prerequisites (Podman, port 80 sysctl, mkcert CA)"
+      echo "  --with-llm, --llm           Launch local Ollama LLM inference service (https://ollama.localhost)"
+      echo "  --with-herdr, --herdr       Install Herdr AI coding agent multiplexer & supervisor (hc)"
+      echo "  --with-office, --office     Install local office suite (ONLYOFFICE Desktop Editors & Microsoft fonts)"
+      echo "  --uninstall-office          Uninstall ONLYOFFICE Desktop Editors and Microsoft fonts"
+      echo "  --role <control-plane|worker> Configure node role (v2.5 agentic lab: single control-plane or worker)"
+      echo "  --force-takeover            Allow taking over control-plane role even if another Tailnet peer holds tag:control-plane"
+      echo "  --purge-control-plane       With --role worker: also delete archived kanban.db, Hermes units, and control-plane volumes"
+      echo "  --with-tailscale-metrics    Enable read-only Tailscale client metrics (tailscale web --readonly on <ts-ip>:5253)"
+      echo "  --cleanup, --clean          Automatically clean up detected legacy artifacts after verification"
+      echo "  --no-cleanup                Skip detection and cleanup of legacy deployment artifacts"
+      echo "  --profile <name>            Manually specify profile (wsl, wsl-thsieh, cachyos, cachyos-thsieh01, darwin)"
+      echo "  -h, --help                  Show this help message"
       exit 0
       ;;
     -*)
@@ -77,7 +101,7 @@ while [[ $# -gt 0 ]]; do
       if [[ "$1" =~ ^-[a-zA-Z0-9_-]{2,}$ ]]; then
         SUGGESTION="-${1}"
         case "$SUGGESTION" in
-          --herdr|--with-herdr|--llm|--with-llm|--office|--with-office|--build|--dry-run|--all|--host-deps|--with-host-deps|--cleanup|--clean|--profile|--help)
+          --herdr|--with-herdr|--llm|--with-llm|--office|--with-office|--build|--dry-run|--all|--host-deps|--with-host-deps|--cleanup|--clean|--profile|--role|--force-takeover|--purge-control-plane|--with-tailscale-metrics|--help)
             echo "👉 Did you mean '$SUGGESTION'?"
             ;;
         esac
@@ -91,6 +115,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$NODE_ROLE" && "$NODE_ROLE" != "control-plane" && "$NODE_ROLE" != "worker" ]]; then
+  echo "❌ Error: Invalid --role '$NODE_ROLE'. Use 'control-plane' or 'worker'." >&2
+  exit 1
+fi
 
 echo "==> ❄️  Starting Declarative Nix Environment Bootstrap..."
 
@@ -1069,6 +1098,155 @@ EOF
   # 7.10. Install optional post-switch tools (Herdr AI agent supervisor)
   if [ "$INSTALL_HERDR" = true ]; then
     install_herdr || true
+  fi
+
+  # 7.11. v2.5 Control-Plane / Worker Role Orchestration & Optional Tailscale Metrics
+  assert_single_control_plane() {
+    local my_host existing_lead
+    my_host="$(hostname -s)"
+
+    if ! command -v tailscale >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+      echo "❌ ERROR: 'tailscale' and 'jq' are required to verify control-plane leadership." >&2
+      exit 1
+    fi
+
+    existing_lead="$(tailscale status --json 2>/dev/null | jq -r '
+      [.Peer[]? | select(.Tags[]? == "tag:control-plane") | .HostName] | first // empty
+    ' || true)"
+
+    if [[ -n "$existing_lead" && "$existing_lead" != "$my_host" && "$FORCE_TAKEOVER" != "true" ]]; then
+      echo "❌ ERROR: Control plane is already assigned to '$existing_lead' on this Tailnet." >&2
+      echo "  -> To configure this host as a worker:   ./bootstrap.sh --role worker" >&2
+      echo "  -> To intentionally migrate leadership:  ./bootstrap.sh --role control-plane --force-takeover" >&2
+      exit 1
+    fi
+  }
+
+  cleanup_control_plane_on_worker() {
+    echo ""
+    echo "==> 🧹 Enforcing worker role: safe-demoting local control-plane services..."
+
+    if command -v systemctl >/dev/null 2>&1; then
+      for unit in hermes-gateway.service hermes-dashboard.service; do
+        if systemctl --user list-unit-files "$unit" >/dev/null 2>&1; then
+          systemctl --user disable --now "$unit" 2>/dev/null || true
+          if [[ "$PURGE_CONTROL_PLANE" == "true" ]]; then
+            rm -f "${HOME}/.config/systemd/user/${unit}"
+            rm -rf "${HOME}/.config/systemd/user/${unit}.d"
+          fi
+        fi
+      done
+      systemctl --user daemon-reload 2>/dev/null || true
+    fi
+
+    if [[ -f "${HOME}/.hermes/kanban.db" ]]; then
+      local ts
+      ts="$(date +%Y%m%d-%H%M%S)"
+      if [[ "$PURGE_CONTROL_PLANE" == "true" ]]; then
+        rm -f "${HOME}/.hermes/kanban.db"*
+        echo "   ✓ Purged local ~/.hermes/kanban.db* (--purge-control-plane)"
+      else
+        mv "${HOME}/.hermes/kanban.db" "${HOME}/.hermes/kanban.db.archived-${ts}"
+        echo "   ✓ Archived local kanban.db -> ~/.hermes/kanban.db.archived-${ts}"
+      fi
+    elif [[ "$PURGE_CONTROL_PLANE" == "true" ]]; then
+      rm -f "${HOME}/.hermes/kanban.db.archived-"* 2>/dev/null || true
+    fi
+
+    local compose_cmd=""
+    if command -v podman >/dev/null 2>&1; then
+      compose_cmd="podman compose"
+    elif command -v docker >/dev/null 2>&1; then
+      compose_cmd="docker compose"
+    fi
+
+    if [[ -n "$compose_cmd" && -f "${SCRIPT_DIR}/local-services/docker-compose.yml" ]]; then
+      if [[ "$PURGE_CONTROL_PLANE" == "true" ]]; then
+        (cd "${SCRIPT_DIR}/local-services" && $compose_cmd --profile control-plane --profile control-plane-remote down -v 2>/dev/null || true)
+      else
+        (cd "${SCRIPT_DIR}/local-services" && $compose_cmd --profile control-plane --profile control-plane-remote down 2>/dev/null || true)
+      fi
+    fi
+
+    # Reset host-level tailscale serve routes for control-plane services if any exist
+    if command -v tailscale >/dev/null 2>&1 && tailscale serve status 2>/dev/null | grep -qE "litellm|git|affine|hermes|grafana|9120|4000|3010"; then
+      echo "   ℹ️  Detected host Tailscale Serve rules; run 'sudo tailscale serve reset' if this host previously served control-plane endpoints."
+    fi
+
+    mkdir -p "${HOME}/.config/setup-linux"
+    echo "NODE_ROLE=worker" > "${HOME}/.config/setup-linux/node-role.env"
+    echo "   ✓ Node role recorded: worker (~/.config/setup-linux/node-role.env)"
+  }
+
+  provision_control_plane() {
+    assert_single_control_plane
+    echo ""
+    echo "==> 🏛️  Provisioning control-plane role on $(hostname -s)..."
+
+    mkdir -p "${HOME}/.config/setup-linux"
+    echo "NODE_ROLE=control-plane" > "${HOME}/.config/setup-linux/node-role.env"
+    echo "   ✓ Node role recorded: control-plane (~/.config/setup-linux/node-role.env)"
+
+    if command -v just >/dev/null 2>&1 || [ -x "$HOME/.nix-profile/bin/just" ]; then
+      local just_bin
+      just_bin="$(command -v just 2>/dev/null || echo "$HOME/.nix-profile/bin/just")"
+      if ! (cd "${SCRIPT_DIR}/local-services" && "$just_bin" control-plane-up); then
+        echo "   ⚠️  'just control-plane-up' did not complete (ensure required SOPS/.env secrets are loaded, then run 'jl control-plane-up')."
+      fi
+    fi
+
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user list-unit-files hermes-gateway.service >/dev/null 2>&1; then
+      systemctl --user enable --now hermes-gateway.service 2>/dev/null || true
+    fi
+  }
+
+  setup_tailscale_client_metrics() {
+    if ! command -v tailscale >/dev/null 2>&1; then
+      echo "⚠️  tailscale not found; skipping read-only client metrics setup."
+      return 0
+    fi
+    local ts_ip
+    ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+    if [[ -z "$ts_ip" ]]; then
+      echo "⚠️  Tailscale IPv4 not available yet. Once connected, run:"
+      echo "   tailscale web --readonly --listen \"\$(tailscale ip -4):5253\""
+      return 0
+    fi
+
+    local ts_bin
+    ts_bin="$(command -v tailscale)"
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-system-running >/dev/null 2>&1; then
+      mkdir -p "${HOME}/.config/systemd/user"
+      cat << EOF > "${HOME}/.config/systemd/user/tailscale-metrics.service"
+[Unit]
+Description=Tailscale Read-Only Client Metrics (Prometheus Scrape Target)
+After=network-online.target
+
+[Service]
+ExecStart=${ts_bin} web --readonly --listen ${ts_ip}:5253
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+EOF
+      systemctl --user daemon-reload
+      systemctl --user enable --now tailscale-metrics.service
+      echo "   ✓ Enabled systemd user unit 'tailscale-metrics.service' on ${ts_ip}:5253 (read-only)"
+    else
+      echo "   ℹ️  Start read-only Tailscale client metrics manually:"
+      echo "      tailscale web --readonly --listen ${ts_ip}:5253"
+    fi
+  }
+
+  if [[ "$NODE_ROLE" == "control-plane" ]]; then
+    provision_control_plane
+  elif [[ "$NODE_ROLE" == "worker" ]]; then
+    cleanup_control_plane_on_worker
+  fi
+
+  if [[ "$ENABLE_TS_METRICS" == "true" ]]; then
+    setup_tailscale_client_metrics
   fi
 
   echo ""
