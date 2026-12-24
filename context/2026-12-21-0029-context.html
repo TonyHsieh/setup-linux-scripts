@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Resumption Context — 2026-12-21 00:29</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-code: #0b1220;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .header-title h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-meta span strong { color: var(--accent-blue); font-weight: 500; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--accent-green);
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    section { margin-bottom: 2.25rem; }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    h2 .section-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.85rem;
+    }
+
+    .kv-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+      padding-bottom: 0.4rem;
+    }
+
+    .kv-list li:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-key { color: var(--text-secondary); }
+    .kv-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.92rem;
+    }
+
+    .alert-resolved { border-left-color: var(--accent-green); background: rgba(52, 211, 153, 0.07); }
+    .alert-info { border-left-color: var(--accent-blue); background: rgba(56, 189, 248, 0.07); }
+    .alert-warn { border-left-color: var(--accent-amber); background: rgba(251, 191, 36, 0.07); }
+
+    .alert-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .alert-resolved .alert-title { color: var(--accent-green); }
+    .alert-info .alert-title { color: var(--accent-blue); }
+    .alert-warn .alert-title { color: var(--accent-amber); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+
+    th, td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background: var(--bg-code);
+      color: var(--accent-blue);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      margin-top: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+    }
+
+    .badge-high { background: rgba(251, 113, 133, 0.16); color: var(--accent-rose); border: 1px solid rgba(251, 113, 133, 0.4); }
+    .badge-medium { background: rgba(251, 191, 36, 0.16); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-next { background: rgba(129, 140, 248, 0.18); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.45); }
+    .badge-ok { background: rgba(52, 211, 153, 0.14); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-warn { background: rgba(251, 191, 36, 0.14); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    .step-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .step-title { font-weight: 600; font-size: 1rem; color: #ffffff; }
+    .step-desc { font-size: 0.9rem; color: var(--text-secondary); }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div class="header-title">
+        <h1>Tmux Resurrect/Continuum Recovery, Home Manager Live-Reload Hook &amp; Ops Skill</h1>
+        <div class="header-meta">
+          <span>Timestamp: <strong>2026-12-21 00:29 (PST)</strong></span>
+          <span>Host: <strong>thsieh@envy-cachyos-x8664</strong></span>
+          <span>OS: <strong>CachyOS (7.3.6-3-cachyos)</strong></span>
+          <span>Branch: <strong>main @ e9da5e4 (dirty)</strong></span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Tmux Save, Continuum &amp; Mesh Healthy
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <section>
+      <h2><span class="section-num">01</span> System Overview &amp; Metrics Grid</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Workspace Environment</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Repository</span><span class="kv-val">setup-linux-scripts</span></li>
+            <li><span class="kv-key">Active Branch</span><span class="kv-val">main (synced @ e9da5e4)</span></li>
+            <li><span class="kv-key">Working Tree</span><span class="kv-val">1 modified, 2 untracked</span></li>
+            <li><span class="kv-key">Host Machine</span><span class="kv-val">envy (100.126.45.31)</span></li>
+            <li><span class="kv-key">Legacy Shadow</span><span class="kv-val">~/.tmux.conf -&gt; .bak</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Declarative Stack</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">Nix Runtime</span><span class="kv-val">Determinate 3.23.2 (2.35.3)</span></li>
+            <li><span class="kv-key">Home Manager</span><span class="kv-val">27.05-pre (gen id 24)</span></li>
+            <li><span class="kv-key">Tmux Version</span><span class="kv-val">tmux 3.8 (XDG config)</span></li>
+            <li><span class="kv-key">Container Engine</span><span class="kv-val">podman 6.2.1 (14 up)</span></li>
+            <li><span class="kv-key">New Agent Skill</span><span class="kv-val">home-manager-ops</span></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Multi-Machine Matrix</h3>
+          <ul class="kv-list">
+            <li><span class="kv-key">envy (CachyOS)</span><span class="kv-val">100.126.45.31 (gen 24 live)</span></li>
+            <li><span class="kv-key">asus-wsl (WSL2)</span><span class="kv-val">100.71.131.18 (active)</span></li>
+            <li><span class="kv-key">asusga403u (Win)</span><span class="kv-val">100.66.94.1 (active)</span></li>
+            <li><span class="kv-key">thinkpad (CachyOS)</span><span class="kv-val">100.106.34.71 (needs pull)</span></li>
+            <li><span class="kv-key">dominator (Win)</span><span class="kv-val">100.105.242.9 (offline 9m)</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Incident Report & Key Technical Accomplishments -->
+    <section>
+      <h2><span class="section-num">02</span> Incident Report &amp; Key Technical Accomplishments</h2>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: <code>tmux-resurrect</code> Save Failing with Exit Code <code>127</code> (Truncated <code>returned 12</code>)</div>
+        <p>
+          <strong>Root Cause:</strong> The long-running tmux server still held a garbage-collected Nix store path (<code>/nix/store/cqc9wv7z25pfs8wfagc0vmdpb45gr5wb-tmuxplugin-resurrect-unstable-2022-05-01/.../save.sh</code>) in memory, while <code>~/.config/tmux/tmux.conf</code> pointed to the current <code>ahiqjaammlykifr0r0f5rs33wlihgk8n-...</code> store path. Running <code>Ctrl-b r</code> failed to reload because a legacy <code>~/.tmux.conf</code> (from Aug 21) shadowed Home Manager's XDG config and bound <code>r</code> to reload <code>~/.tmux.conf</code> instead of <code>~/.config/tmux/tmux.conf</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: Declarative Auto-Reload &amp; Legacy Shadow Cleanup (<code>home.activation.reloadTmux</code>)</div>
+        <p>
+          Added <code>home.activation.reloadTmux</code> (after <code>writeBoundary</code>) in <code>home/tmux.nix</code>: automatically removes any legacy <code>~/.tmux.conf</code> symlink or moves a regular file to <code>~/.tmux.conf.bak</code> (handled by <code>bootstrap.sh --cleanup</code>), and calls <code>${pkgs.tmux}/bin/tmux source-file "${config.xdg.configHome}/tmux/tmux.conf"</code> whenever a tmux server is running so Nix store plugin paths never go stale across <code>hms</code> / GC cycles. Also simplified <code>bind r</code> to reload <code>~/.config/tmux/tmux.conf</code> directly.
+        </p>
+      </div>
+
+      <div class="alert alert-resolved">
+        <div class="alert-title">RESOLVED: Bonus Bug — <code>tmux-continuum</code> Auto-Save Was Silently Clobbered by <code>status-right</code></div>
+        <p>
+          Home Manager emits <code>programs.tmux.plugins</code> <em>before</em> top-level <code>programs.tmux.extraConfig</code>. Having <code>set -g status-right</code> in top-level <code>extraConfig</code> overwrote <code>continuum.tmux</code>'s injected <code>#(/nix/store/.../continuum_save.sh)</code> hook (last resurrect save had been Nov 12). Moved <code>set -g status-right "#[fg=colour244]%Y-%m-%d %H:%M "</code> into the <code>continuum</code> plugin's <code>extraConfig</code> block so it runs right before <code>continuum.tmux</code>, preserving auto-save and clearing stale store paths on every reload. Activated generation <code>id 24</code> and verified live: <code>save.sh</code> exited <code>0</code> and refreshed <code>~/.tmux/resurrect/last</code> + <code>pane_contents.tar.gz</code>.
+        </p>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="alert-title">KNOWLEDGE PERSISTED: New Workspace Skill <code>.agents/skills/home-manager-ops/SKILL.md</code></div>
+        <p>
+          Captured via <code>/learn</code> into a reusable, version-controlled workspace skill covering Home Manager <code>home.activation</code> conventions (<code>writeBoundary</code>, <code>set -euo pipefail</code>, full store paths, <code>run</code>/<code>noteEcho</code>), live tmux state inspection prior to suggesting reloads, <code>~/.tmux.conf</code> shadowing invariants, <code>status-right</code> vs. <code>continuum</code> ordering, and post-switch verification.
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 4: Feature Status & Endpoints Matrix -->
+    <section>
+      <h2><span class="section-num">03</span> Active Services &amp; Endpoints Matrix (<code>envy</code>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service / Container</th>
+              <th>Status</th>
+              <th>Local / Tailnet Access</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Host <code>tmux</code> Server + Resurrect/Continuum</td>
+              <td><span class="badge badge-ok">Verified</span></td>
+              <td><code>~/.config/tmux/tmux.conf</code> (HM gen 24)</td>
+              <td><code>C-s</code>/<code>C-r</code>/<code>r</code> updated; <code>continuum_save.sh</code> active in <code>status-right</code>; <code>~/.tmux.conf</code> backed up</td>
+            </tr>
+            <tr>
+              <td><code>traefik-ingress</code></td>
+              <td><span class="badge badge-ok">Up 4d</span></td>
+              <td><code>https://traefik.localhost</code> / <code>traefik-envy.komodo-sole.ts.net</code></td>
+              <td>Ports <code>80</code>, <code>443</code>, <code>8088</code>; core local TLS ingress</td>
+            </tr>
+            <tr>
+              <td><code>bentopdf</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>https://pdf.localhost</code> / <code>pdf-envy.komodo-sole.ts.net</code></td>
+              <td>PDF utility + sidecar <code>local-tailscale-pdf</code></td>
+            </tr>
+            <tr>
+              <td><code>local-open-webui</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>https://chat.localhost</code> / <code>chat-envy.komodo-sole.ts.net</code></td>
+              <td>AI chat UI + sidecar <code>local-tailscale-chat</code></td>
+            </tr>
+            <tr>
+              <td><code>local-ollama</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>http://localhost:11434</code> / <code>ollama-envy.komodo-sole.ts.net</code></td>
+              <td>Local LLM API + sidecar <code>local-tailscale-ollama</code></td>
+            </tr>
+            <tr>
+              <td><code>local-ubooquity</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>https://books.localhost</code> / <code>books-envy.komodo-sole.ts.net</code></td>
+              <td>Ports <code>127.0.0.1:2202-2203</code> + sidecar <code>local-tailscale-books</code></td>
+            </tr>
+            <tr>
+              <td><code>local-plex</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>https://plex.localhost</code> / <code>plex-envy.komodo-sole.ts.net</code></td>
+              <td>Port <code>32400</code> + sidecar <code>local-tailscale-plex</code></td>
+            </tr>
+            <tr>
+              <td><code>local-postgres</code></td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>0.0.0.0:5432</code></td>
+              <td>Local PostgreSQL database healthy</td>
+            </tr>
+            <tr>
+              <td><code>local-tailscale-*</code> (7 sidecars)</td>
+              <td><span class="badge badge-ok">Up 2w</span></td>
+              <td><code>https://&lt;app&gt;-envy.komodo-sole.ts.net</code></td>
+              <td>All 7 dedicated Tailscale Serve nodes online (<code>pdf</code>, <code>chat</code>, <code>traefik</code>, <code>ollama</code>, <code>books</code>, <code>plex</code>, <code>desktop</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <section>
+      <h2><span class="section-num">04</span> Prioritized Resumption Checklist</h2>
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">1. Commit &amp; Push Tmux Activation Fix, Ops Skill &amp; Context Report</span>
+            <span class="badge badge-high">High</span>
+          </div>
+          <p class="step-desc">Stage and push the verified <code>home/tmux.nix</code> changes, the new <code>home-manager-ops</code> workspace skill, and this context checkpoint.</p>
+          <pre>cd /home/thsieh/_Projects/setup-linux-scripts
+git add home/tmux.nix .agents/skills/home-manager-ops/SKILL.md context/2026-12-21-0029-context.html
+git commit -m "fix(tmux): auto-reload running server, retire ~/.tmux.conf, preserve continuum status-right"
+git push</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">2. Remove Legacy <code>~/.tmux.conf.bak</code> Backup on <code>envy</code></span>
+            <span class="badge badge-medium">Medium</span>
+          </div>
+          <p class="step-desc">Once satisfied with the live tmux bindings and auto-save, remove the retired pre-Nix backup file (or let <code>./bootstrap.sh --cleanup</code> sweep all legacy backups).</p>
+          <pre>rm -f ~/.tmux.conf.bak</pre>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-title">3. Sync &amp; Activate on <code>thinkpad</code> and <code>asus-wsl</code></span>
+            <span class="badge badge-next">Next Machine</span>
+          </div>
+          <p class="step-desc">Pull the fix and run Home Manager switch on other machines so <code>reloadTmux</code> removes any shadowing <code>~/.tmux.conf</code> and enables <code>tmux-continuum</code> auto-save everywhere. On <code>thinkpad</code>, also verify sidecars with <code>jl sync-auth-key &amp;&amp; jl down-remote &amp;&amp; jl up-remote</code> if not already stabilized.</p>
+          <pre>git pull &amp;&amp; hms
+tmux list-keys -T prefix | grep -E " C-s | C-r | r "
+tmux show-options -g status-right</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <section>
+      <h2><span class="section-num">05</span> Git Commit &amp; File Audit</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ref / State</th>
+              <th>Files / Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Uncommitted</code></td>
+              <td><code>home/tmux.nix</code> (modified: <code>home.activation.reloadTmux</code>, <code>continuum</code> <code>status-right</code> ordering, direct <code>bind r</code>), <code>.agents/skills/home-manager-ops/SKILL.md</code> (new), <code>context/2026-12-21-0029-context.html</code> (new)</td>
+            </tr>
+            <tr>
+              <td><code>e9da5e4</code> (HEAD)</td>
+              <td><code>docs(hermes): document Tailscale Serve Webapp setup and Telegram deprecation</code></td>
+            </tr>
+            <tr>
+              <td><code>dcfe272</code></td>
+              <td><code>feat(tailscale): add host init-tailscale script, DNS check, and onboarding docs</code></td>
+            </tr>
+            <tr>
+              <td><code>787bb0f</code></td>
+              <td><code>chore(tailscale): rotate 90-day auth key via automated OAuth workflow [skip ci]</code></td>
+            </tr>
+            <tr>
+              <td><code>3b0b59f</code></td>
+              <td><code>feat(bootstrap): prompt for global git identity in ~/.gitconfig</code></td>
+            </tr>
+            <tr>
+              <td><code>8acd893</code></td>
+              <td><code>feat(local-services): add Strata CUDA MoE stack, Qwen4 32k-fast preset, and bench-llm</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Generated: 2026-12-21 00:29 (PST)</span>
+      <span>setup-linux-scripts • save-current-context skill</span>
+    </footer>
+  </div>
+</body>
+</html>

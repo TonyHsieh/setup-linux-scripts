@@ -1379,7 +1379,11 @@ control-plane-up: _require-control-plane ensure-traefik
     fi
 
     echo "==> 🏛️  Starting v2.5 Control Plane & Observability stack via {{COMPOSE_CMD}}..."
-    {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane up -d
+    if {{CONTAINER_CMD}} ps -q -f name=^cp-affine$ 2>/dev/null | grep -q .; then
+        {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane up -d --no-deps redis postgres litellm forgejo affine prometheus blackbox tailscale-exporter grafana
+    else
+        {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane up -d
+    fi
     {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane ps
 
 # Stop v2.5 Control Plane & Observability stack
