@@ -1365,6 +1365,19 @@ control-plane-up: _require-control-plane ensure-traefik
         done
     fi
 
+    # Guard: fail fast before starting control-plane if required secrets are missing
+    missing_vars=()
+    for var in PG_PASSWORD LITELLM_MASTER_KEY GRAFANA_ADMIN_PASSWORD TAILSCALE_TAILNET TS_OAUTH_CLIENT_ID TS_OAUTH_CLIENT_SECRET; do
+        if [ -z "${!var:-}" ]; then
+            missing_vars+=("$var")
+        fi
+    done
+    if [ ${#missing_vars[@]} -gt 0 ]; then
+        echo "❌ ERROR: Missing required control-plane secret(s): ${missing_vars[*]}" >&2
+        echo "👉 Add them to secrets/control-plane.enc.yaml via SOPS (or export them in-memory)." >&2
+        exit 1
+    fi
+
     echo "==> 🏛️  Starting v2.5 Control Plane & Observability stack via {{COMPOSE_CMD}}..."
     {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane up -d
     {{COMPOSE_CMD}} -f "$DIR/docker-compose.yml" --profile control-plane ps

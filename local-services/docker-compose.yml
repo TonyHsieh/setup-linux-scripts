@@ -531,7 +531,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${PG_USER:-controlplane}
-      POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD in sops/.env}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-}
       POSTGRES_DB: affine
     volumes:
       - cp-postgres-data:/var/lib/postgresql/data
@@ -557,7 +557,7 @@ services:
     ports:
       - "127.0.0.1:4000:4000"
     environment:
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in sops/.env}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       GPU_LAPTOP_BASE_URL: ${GPU_LAPTOP_BASE_URL:-http://gpu-laptop:8080/v1}
       GPU_LAPTOP_API_KEY: ${GPU_LAPTOP_API_KEY:-local-no-key}
       CLOUD_PRIMARY_MODEL: ${CLOUD_PRIMARY_MODEL:-gemini/gemini-2.5-pro}
@@ -596,7 +596,7 @@ services:
       - FORGEJO__database__HOST=postgres:5432
       - FORGEJO__database__NAME=forgejo
       - FORGEJO__database__USER=${PG_USER:-controlplane}
-      - FORGEJO__database__PASSWD=${PG_PASSWORD:?set PG_PASSWORD in sops/.env}
+      - FORGEJO__database__PASSWD=${PG_PASSWORD:-}
       - FORGEJO__server__ROOT_URL=https://git.${TAILNET_DOMAIN:-komodo-sole.ts.net}/
       - FORGEJO__server__SSH_PORT=2222
     ports:
@@ -626,7 +626,7 @@ services:
         condition: service_started
     command: ["sh", "-c", "node ./scripts/self-host-predeploy.js"]
     environment:
-      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:?set PG_PASSWORD in sops/.env}@postgres:5432/affine
+      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
     volumes:
       - cp-affine-config:/root/.affine/config
@@ -646,7 +646,7 @@ services:
       affine_migration:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:?set PG_PASSWORD in sops/.env}@postgres:5432/affine
+      DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
     volumes:
       - cp-affine-config:/root/.affine/config
@@ -704,9 +704,9 @@ services:
     profiles: ["control-plane"]
     restart: unless-stopped
     environment:
-      TAILSCALE_TAILNET: ${TAILSCALE_TAILNET:?set TAILSCALE_TAILNET in sops/.env}
-      TAILSCALE_OAUTH_CLIENT_ID: ${TS_OAUTH_CLIENT_ID:?set TS_OAUTH_CLIENT_ID in sops/.env}
-      TAILSCALE_OAUTH_CLIENT_SECRET: ${TS_OAUTH_CLIENT_SECRET:?set TS_OAUTH_CLIENT_SECRET in sops/.env}
+      TAILSCALE_TAILNET: ${TAILSCALE_TAILNET:-}
+      TAILSCALE_OAUTH_CLIENT_ID: ${TS_OAUTH_CLIENT_ID:-}
+      TAILSCALE_OAUTH_CLIENT_SECRET: ${TS_OAUTH_CLIENT_SECRET:-}
     networks:
       - local-mesh
     labels:
@@ -723,7 +723,7 @@ services:
     environment:
       GF_SERVER_ROOT_URL: https://grafana.${TAILNET_DOMAIN:-komodo-sole.ts.net}/
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in sops/.env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
     volumes:
       - cp-grafana-data:/var/lib/grafana
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro"
