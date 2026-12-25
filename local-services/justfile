@@ -1431,6 +1431,59 @@ control-plane-status:
 worker-cleanup *ARGS:
     @bash {{justfile_directory()}}/../bootstrap.sh --role worker {{ARGS}}
 
+# Enable/refresh read-only Tailscale client metrics (:5253) and Prometheus node_exporter (:9100) bound to this host's Tailscale IP
+init-metrics:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v tailscale >/dev/null 2>&1; then
+        echo "❌ tailscale CLI not found." >&2
+        exit 1
+    fi
+    TS_IP="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+    if [ -z "$TS_IP" ]; then
+        echo "❌ Tailscale IPv4 not available. Run 'jl init-tailscale' first." >&2
+        exit 1
+    fi
+    TS_BIN="$(command -v tailscale)"
+    NE_BIN="$(command -v node_exporter 2>/dev/null || echo "$HOME/.nix-profile/bin/node_exporter")"
+    mkdir -p "$HOME/.config/systemd/user"
+    cat << EOF > "$HOME/.config/systemd/user/tailscale-metrics.service"
+    [Unit]
+    Description=Tailscale Read-Only Client Metrics (Prometheus Scrape Target)
+    After=network-online.target
+
+    [Service]
+    ExecStart=${TS_BIN} web --readonly --listen ${TS_IP}:5253
+    Restart=on-failure
+    RestartSec=10
+
+    [Install]
+    WantedBy=default.target
+    EOF
+    if [ -x "$NE_BIN" ]; then
+        cat << EOF > "$HOME/.config/systemd/user/node-exporter.service"
+    [Unit]
+    Description=Prometheus Node Exporter (Tailscale-Bound Read-Only Host Metrics)
+    After=network-online.target
+
+    [Service]
+    ExecStart=${NE_BIN} --web.listen-address=${TS_IP}:9100
+    Restart=on-failure
+    RestartSec=10
+
+    [Install]
+    WantedBy=default.target
+    EOF
+        systemctl --user daemon-reload
+        systemctl --user enable --now tailscale-metrics.service node-exporter.service
+        echo "✅ Enabled tailscale-metrics.service (${TS_IP}:5253) and node-exporter.service (${TS_IP}:9100)"
+    else
+        systemctl --user daemon-reload
+        systemctl --user enable --now tailscale-metrics.service
+        echo "✅ Enabled tailscale-metrics.service (${TS_IP}:5253)"
+        echo "⚠️  node_exporter not found yet — run 'jl switch' to install prometheus-node-exporter, then re-run 'jl init-metrics'."
+    fi
+
 # Run deterministic test gate & 2-strike escalation script (Phase 2 hook)
 gate card_id *test_cmd:
     @bash {{justfile_directory()}}/../scripts/gate.sh "{{card_id}}" {{test_cmd}}

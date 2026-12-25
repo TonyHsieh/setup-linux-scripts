@@ -1239,6 +1239,47 @@ EOF
     fi
   }
 
+  setup_node_exporter_metrics() {
+    local ne_bin ts_ip
+    ne_bin="$(command -v node_exporter 2>/dev/null || echo "$HOME/.nix-profile/bin/node_exporter")"
+    if [[ ! -x "$ne_bin" ]]; then
+      echo "⚠️  node_exporter not found; skipping host resource metrics setup."
+      return 0
+    fi
+    if ! command -v tailscale >/dev/null 2>&1; then
+      echo "⚠️  tailscale not found; skipping Tailscale-bound node_exporter setup."
+      return 0
+    fi
+    ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+    if [[ -z "$ts_ip" ]]; then
+      echo "⚠️  Tailscale IPv4 not available yet. Once connected, run 'jl init-metrics'."
+      return 0
+    fi
+
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-system-running >/dev/null 2>&1; then
+      mkdir -p "${HOME}/.config/systemd/user"
+      cat << EOF > "${HOME}/.config/systemd/user/node-exporter.service"
+[Unit]
+Description=Prometheus Node Exporter (Tailscale-Bound Read-Only Host Metrics)
+After=network-online.target
+
+[Service]
+ExecStart=${ne_bin} --web.listen-address=${ts_ip}:9100
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+EOF
+      systemctl --user daemon-reload
+      systemctl --user enable --now node-exporter.service
+      echo "   ✓ Enabled systemd user unit 'node-exporter.service' on ${ts_ip}:9100 (Tailscale-only)"
+    else
+      echo "   ℹ️  Start node_exporter manually on Tailscale IP:"
+      echo "      ${ne_bin} --web.listen-address=${ts_ip}:9100"
+    fi
+  }
+
   if [[ "$NODE_ROLE" == "control-plane" ]]; then
     provision_control_plane
   elif [[ "$NODE_ROLE" == "worker" ]]; then
@@ -1247,6 +1288,7 @@ EOF
 
   if [[ "$ENABLE_TS_METRICS" == "true" ]]; then
     setup_tailscale_client_metrics
+    setup_node_exporter_metrics
   fi
 
   echo ""

@@ -29,6 +29,7 @@
     mkcert
     devenv
     postgresql
+    prometheus-node-exporter
 
     # Bash Line Editor
     blesh

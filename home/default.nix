@@ -68,6 +68,10 @@
   xdg.dataFile."local-services/monitoring/prometheus.yml".source = ../local-services/monitoring/prometheus.yml;
   xdg.dataFile."local-services/monitoring/blackbox.yml".source = ../local-services/monitoring/blackbox.yml;
   xdg.dataFile."local-services/monitoring/grafana/provisioning/datasources/prometheus.yml".source = ../local-services/monitoring/grafana/provisioning/datasources/prometheus.yml;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/dashboards.yml".source = ../local-services/monitoring/grafana/provisioning/dashboards/dashboards.yml;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/control-plane-overview.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/control-plane-overview.json;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/tailscale-overview.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/tailscale-overview.json;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/node-hosts.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/node-hosts.json;
   xdg.dataFile."local-services/tailscale/serve-litellm.json".source = ../local-services/tailscale/serve-litellm.json;
   xdg.dataFile."local-services/tailscale/serve-git.json".source = ../local-services/tailscale/serve-git.json;
   xdg.dataFile."local-services/tailscale/serve-affine.json".source = ../local-services/tailscale/serve-affine.json;
