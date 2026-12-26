@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 {
   home.packages = with pkgs; [
@@ -33,5 +33,9 @@
 
     # Bash Line Editor
     blesh
+  ] ++ lib.optionals pkgs.stdenv.isLinux [
+    # Linux Clipboard Utilities (X11/XWayland + Wayland)
+    xclip
+    wl-clipboard
   ];
 }
