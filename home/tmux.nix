@@ -1,6 +1,12 @@
 { pkgs, lib, config, ... }:
 
+let
+  tmuxCopyDispatch = pkgs.writeShellScriptBin "tmux-copy-dispatch"
+    (builtins.readFile ../scripts/tmux-copy-dispatch.sh);
+in
 {
+  home.packages = [ tmuxCopyDispatch ];
+
   programs.tmux = {
     enable = true;
     shell = "${pkgs.bashInteractive}/bin/bash";
@@ -51,25 +57,17 @@
       bind -T copy-mode-vi v send -X begin-selection
       bind -T copy-mode-vi V send -X select-line
 
-      # Portable clipboard integration
-      # Default fallback (xclip)
-      bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "xclip -selection clipboard -in"
-      bind -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "xclip -selection clipboard -in"
+      # Clipboard: dispatcher decides native vs OSC 52 per attaching client.
+      # set-clipboard stays on for app-originated OSC 52 (e.g. Neovim/Herdr);
+      # copy-mode yanks go through the dispatcher. Clear any copy-command so
+      # tmux's default mouse bindings don't pipe through xclip behind our back.
+      set -s set-clipboard on
+      set -s copy-command ""
+      set -as terminal-features ',xterm-256color:clipboard'
 
-      # Wayland Linux override
-      if-shell "[ -n \"$WAYLAND_DISPLAY\" ]" \
-        'bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "wl-copy"; \
-         bind -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "wl-copy"'
-
-      # macOS override
-      if-shell "[ -x /usr/bin/pbcopy ]" \
-        'bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "pbcopy"; \
-         bind -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "pbcopy"'
-
-      # WSL override (Windows clipboard)
-      if-shell 'grep -qsi Microsoft /proc/version' \
-        'bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "/mnt/c/Windows/System32/clip.exe"; \
-         bind -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "/mnt/c/Windows/System32/clip.exe"'
+      bind -T copy-mode-vi y send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
+      bind -T copy-mode-vi Enter send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
+      bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
 
       # Vim-like pane navigation
       bind h select-pane -L
@@ -92,11 +90,10 @@
       # Reload tmux config shortcut (Home Manager XDG path)
       bind r source-file ~/.config/tmux/tmux.conf \; display-message "~/.config/tmux/tmux.conf reloaded"
 
-      # ble.sh cursor style & escape/clipboard passthrough compatibility (OSC 52 for Herdr/Neovim/agents)
+      # ble.sh cursor style & escape passthrough compatibility (OSC 52 for Herdr/Neovim/agents)
       set -g cursor-style underline
       set -ga terminal-overrides ',*:Ss=\E[%p1%d q:Se=\E[2 q'
       set -g allow-passthrough on
-      set -g set-clipboard on
     '';
   };
 
