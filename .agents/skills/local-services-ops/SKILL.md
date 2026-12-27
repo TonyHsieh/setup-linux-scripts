@@ -1,15 +1,18 @@
 ---
 name: local-services-ops
 description: >-
-  Operational runbook and conventions for the local-services Podman/Traefik mesh
-  and Tailscale onboarding (local-services/justfile, docker-compose.yml, Traefik
-  *.localhost routes, Open WebUI, llama.cpp / Qwen4, Strata CUDA MoE, jl bench-llm,
-  local vs. cloud OpenAI routing, host tailscaled vs. sidecar containers, and
-  MagicDNS). Use when adding or modifying `jl up-*` recipes, debugging `*.localhost`
-  or `*.ts.net` connection errors, fixing missing models in Open WebUI, isolating
-  projects from global OPENAI_BASE_URL redirects, troubleshooting containerized
-  llama.cpp downloads and speed, benchmarking or securing containerized llama.cpp /
-  Strata MoE inference, or running aligned Nix/HM upgrades.
+  Operational runbook and conventions for the local-services Podman/Traefik mesh,
+  Tailscale onboarding, and v2.5 Control Plane & Observability stack
+  (local-services/justfile, docker-compose.yml, Traefik *.localhost routes, Open WebUI,
+  llama.cpp / Qwen4, Strata CUDA MoE, jl bench-llm, local vs. cloud OpenAI routing,
+  host tailscaled vs. sidecar containers, MagicDNS, control-plane-up, AFFiNE, Forgejo,
+  LiteLLM, Hermes, Prometheus, Grafana provisioning, tailscale-exporter, and
+  node_exporter). Use when adding or modifying `jl up-*` or `jl control-plane-*`
+  recipes, debugging `*.localhost` or `*.ts.net` connection errors, fixing missing
+  models in Open WebUI, isolating projects from global OPENAI_BASE_URL redirects,
+  troubleshooting containerized llama.cpp / Strata inference, debugging Prometheus /
+  Grafana / AFFiNE / Hermes / LiteLLM control-plane issues, or running aligned Nix/HM
+  upgrades.
 ---
 
 # Local Services Operations & Conventions
@@ -219,3 +222,45 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Single-source `TS_MACHINE_ID`:** Always call `scripts/detect-machine-id.sh`
   (normalizes to lowercase alnum, max 10 chars, default `laptop`) instead of
   duplicating hostname `if/elif` blocks.
+
+## 11. v2.5 Control Plane & Observability Invariants
+
+- **Loopback-Only Traefik (`80`/`443`):** Bind Traefik to `127.0.0.1:80:80` and
+  `127.0.0.1:443:443` in `docker-compose.yml` — never `0.0.0.0` (prevents port `:443`
+  collisions with host `tailscaled` / `tailscale serve` and avoids exposing self-signed
+  `*.localhost` certs on LAN/Tailnet).
+- **Avoid Sidecar DNS Collisions on `local-mesh`:** `cp-tailscale-litellm` (`hostname: litellm`)
+  and `cp-tailscale-affine` (`hostname: affine`) share `local-mesh`. Always reference explicit
+  container names (`cp-litellm`, `cp-forgejo`, `cp-affine`, `cp-grafana`, `cp-blackbox`,
+  `cp-tailscale-exporter`) in `prometheus.yml` and `tailscale/serve-*.json`.
+- **Host-Loopback Services Behind Tailscale Sidecars (Hermes `:9120`):**
+  `host.containers.internal` (`169.254.1.2`) cannot reach host services bound strictly to
+  `127.0.0.1`. For `TS_USERSPACE=true` sidecars proxying host loopback services, use
+  `network_mode: host` + `TS_HOSTNAME=<name>` + `"Proxy": "http://127.0.0.1:<port>"`
+  (binds zero host ports). Keep `~/.hermes/config.yaml` `webapp.public_url` aligned with
+  `https://hermes.<tailnet>` to satisfy Hermes's Host-header check.
+- **AFFiNE Migration & External URL:**
+  - Re-running `cp-affine-migration` (`SERVER_FLAVOR=script`) while `cp-affine` is live hangs
+    indefinitely and blocks `service_completed_successfully`. `control-plane-up` must skip
+    `affine_migration` (`--no-deps` on long-running services) when `cp-affine` is already
+    running; if stuck, stop it with `podman stop -t 5 cp-affine-migration` (Podman blocks `rm`
+    due to `cp-affine`'s dependency).
+  - Always set `AFFINE_SERVER_EXTERNAL_URL` and `AFFINE_SERVER_HTTPS="true"` in
+    `docker-compose.yml` or AFFiNE advertises `baseUrl: http://localhost:3010` and breaks
+    `/admin/setup`.
+- **Prometheus, Exporters & LiteLLM `/metrics`:**
+  - `adinhodovic/tailscale-exporter` is on **Docker Hub** (`docker.io/...`, not `ghcr.io`),
+    listens on **`:9250`**, and requires all 9 read-only Tailscale OAuth scopes (including
+    `feature_settings:read`).
+  - Set `litellm_settings.require_auth_for_metrics_endpoint: false` in `litellm/config.yaml`
+    for internal `local-mesh` Prometheus scrapes (no API keys in `prometheus.yml`).
+  - Inside rootless Podman (`containers.conf` uses `1.1.1.1`), Tailscale short hostnames do
+    not resolve — scrape host `node_exporter` (`:9100`) and `tailscale-metrics` (`:5253`)
+    via Tailscale IPv4 targets with `labels: { node: "<name>" }`.
+- **Grafana Provisioning as Code:**
+  - When assigning an explicit `uid:` to a previously provisioned datasource, include
+    `deleteDatasources` before `datasources` in `provisioning/datasources/*.yml` or Grafana
+    crash-loops with `Datasource provisioning error: data source not found`.
+  - In Grafana `nodeGraph` panels, `color` requires a **CSS color string** (emit via PromQL
+    `label_replace` e.g. `#22c55e` / `#ef4444` / `#f59e0b`), not numeric `0`/`1` or
+    `calculateField` with literal constants.

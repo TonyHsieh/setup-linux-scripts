@@ -3,10 +3,11 @@ name: home-manager-ops
 description: >-
   Operational runbook and invariants for Home Manager activation hooks, dotfile
   shadowing, and declarative module conventions in this repo (starting with
-  home/tmux.nix, ~/.config/tmux/tmux.conf, tmux-resurrect, tmux-continuum, and
-  home.activation.reloadTmux). Use when editing home/*.nix modules, adding
-  home.activation scripts, debugging tmux plugin exit-code 127 ("returned 12")
-  errors, diagnosing broken resurrect/continuum saves, or resolving legacy
+  home/tmux.nix, ~/.config/tmux/tmux.conf, tmux-resurrect, tmux-continuum,
+  tmux-copy-dispatch / send -XF, home.activation.reloadTmux, and home/packages.nix
+  platform guards). Use when editing home/*.nix modules, adding home.activation
+  scripts, debugging tmux plugin exit-code 127 ("returned 12") errors, diagnosing
+  broken resurrect/continuum saves or tmux clipboard dispatch, or resolving legacy
   dotfile vs. XDG config shadowing.
 ---
 
@@ -74,3 +75,17 @@ After running `home-manager switch` (or `hms`):
 2. Confirm `tmux list-keys -T prefix` shows `C-s` and `C-r` pointing to existing `/nix/store/...` paths and `r` pointing to `~/.config/tmux/tmux.conf`.
 3. Confirm `tmux show-options -g status-right` begins with `#(/nix/store/.../continuum_save.sh)`.
 4. Optionally run `<save.sh-path> quiet` and verify `~/.tmux/resurrect/last` updates cleanly.
+
+## 6. Tmux Per-Client Clipboard & Cross-Platform Package Guards
+
+- **Always use `send -XF` when passing tmux formats to `copy-pipe-and-cancel`:**
+  `send -X copy-pipe-and-cancel "... '#{client_pid}' '#{client_tty}'"` passes literal
+  `#{...}` strings unless `-F` (`send -XF`) is set.
+- **Per-client clipboard dispatch (`scripts/tmux-copy-dispatch.sh`):**
+  Never rely on config-time `if-shell` checks for `SSH_CONNECTION`, `WAYLAND_DISPLAY`, or
+  `DISPLAY` (they freeze at server startup). Read those variables (plus `XDG_RUNTIME_DIR`
+  for `wl-copy`) from the attaching client's `/proc/<client_pid>/environ` on every yank.
+- **Linux-only packages in `home/packages.nix`:**
+  Guard Linux-only tools (`xclip`, `wl-clipboard`) with
+  `lib.optionals pkgs.stdenv.hostPlatform.isLinux` (not deprecated `pkgs.stdenv.isLinux`)
+  so macOS profiles remain unbroken without Nix evaluation warnings.
