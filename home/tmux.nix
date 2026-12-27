@@ -65,9 +65,9 @@ in
       set -s copy-command ""
       set -as terminal-features ',xterm-256color:clipboard'
 
-      bind -T copy-mode-vi y send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
-      bind -T copy-mode-vi Enter send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
-      bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
+      bind -T copy-mode-vi y send -XF copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
+      bind -T copy-mode-vi Enter send -XF copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
+      bind -T copy-mode-vi MouseDragEnd1Pane send -XF copy-pipe-and-cancel "${tmuxCopyDispatch}/bin/tmux-copy-dispatch '#{client_pid}' '#{client_tty}'"
 
       # Vim-like pane navigation
       bind h select-pane -L
