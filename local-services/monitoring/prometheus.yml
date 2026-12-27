@@ -1,6 +1,9 @@
 global:
   scrape_interval: 15s
 
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 scrape_configs:
   - job_name: "tailscale-api"
     static_configs:
@@ -45,6 +48,23 @@ scrape_configs:
           - http://local-ollama:11434/api/tags
           - http://local-ubooquity:2202/
           - http://local-plex:32400/identity
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: cp-blackbox:9115
+
+  - job_name: "blackbox-tcp"
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - cp-postgres:5432
+          - cp-redis:6379
+          - traefik-ingress:80
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

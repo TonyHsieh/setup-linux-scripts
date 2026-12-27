@@ -677,6 +677,7 @@ services:
       - "host.containers.internal:host-gateway"
     volumes:
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/rules:/etc/prometheus/rules:ro"
       - cp-prometheus-data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
