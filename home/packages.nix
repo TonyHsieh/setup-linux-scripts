@@ -33,7 +33,7 @@
 
     # Bash Line Editor
     blesh
-  ] ++ lib.optionals pkgs.stdenv.isLinux [
+  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     # Linux Clipboard Utilities (X11/XWayland + Wayland)
     xclip
     wl-clipboard

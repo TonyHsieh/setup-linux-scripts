@@ -4,17 +4,17 @@
   "tags": ["homelab", "nodes", "node-exporter"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "editable": true,
   "time": { "from": "now-6h", "to": "now" },
   "templating": {
     "list": [
       {
-        "name": "instance",
+        "name": "node",
         "type": "query",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(node_uname_info{job=\"node-hosts\"}, instance)",
+        "query": "label_values(node_uname_info{job=\"node-hosts\"}, node)",
         "includeAll": true,
         "multi": true,
         "current": { "selected": true, "text": "All", "value": "$__all" },
@@ -30,7 +30,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "count(up{job=\"node-hosts\", instance=~\"$instance\"} == 1)", "refId": "A" }
+        { "expr": "count(up{job=\"node-hosts\", node=~\"$node\"} == 1)", "refId": "A" }
       ],
       "fieldConfig": {
         "defaults": {
@@ -47,8 +47,8 @@
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
       "targets": [
         {
-          "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{job=\"node-hosts\", instance=~\"$instance\", mode=\"idle\"}[5m])) * 100)",
-          "legendFormat": "{{instance}}",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{job=\"node-hosts\", node=~\"$node\", mode=\"idle\"}[5m])) * 100)",
+          "legendFormat": "{{node}}",
           "refId": "A"
         }
       ],
@@ -68,8 +68,8 @@
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
       "targets": [
         {
-          "expr": "(1 - (node_memory_MemAvailable_bytes{job=\"node-hosts\", instance=~\"$instance\"} / node_memory_MemTotal_bytes{job=\"node-hosts\", instance=~\"$instance\"})) * 100",
-          "legendFormat": "{{instance}}",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{job=\"node-hosts\", node=~\"$node\"} / node_memory_MemTotal_bytes{job=\"node-hosts\", node=~\"$node\"})) * 100",
+          "legendFormat": "{{node}}",
           "refId": "A"
         }
       ],
@@ -89,8 +89,8 @@
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
       "targets": [
         {
-          "expr": "(1 - (node_filesystem_avail_bytes{job=\"node-hosts\", instance=~\"$instance\", mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node-hosts\", instance=~\"$instance\", mountpoint=\"/\"})) * 100",
-          "legendFormat": "{{instance}}",
+          "expr": "(1 - (node_filesystem_avail_bytes{job=\"node-hosts\", node=~\"$node\", mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node-hosts\", node=~\"$node\", mountpoint=\"/\"})) * 100",
+          "legendFormat": "{{node}}",
           "refId": "A"
         }
       ],
@@ -110,8 +110,8 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
       "targets": [
         {
-          "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{job=\"node-hosts\", instance=~\"$instance\", mode=\"idle\"}[5m])) * 100)",
-          "legendFormat": "{{instance}}",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{job=\"node-hosts\", node=~\"$node\", mode=\"idle\"}[5m])) * 100)",
+          "legendFormat": "{{node}}",
           "refId": "A"
         }
       ],
@@ -128,8 +128,8 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
       "targets": [
         {
-          "expr": "node_memory_MemTotal_bytes{job=\"node-hosts\", instance=~\"$instance\"} - node_memory_MemAvailable_bytes{job=\"node-hosts\", instance=~\"$instance\"}",
-          "legendFormat": "{{instance}} used",
+          "expr": "node_memory_MemTotal_bytes{job=\"node-hosts\", node=~\"$node\"} - node_memory_MemAvailable_bytes{job=\"node-hosts\", node=~\"$node\"}",
+          "legendFormat": "{{node}} used",
           "refId": "A"
         }
       ],
@@ -145,8 +145,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "targets": [
-        { "expr": "node_load1{job=\"node-hosts\", instance=~\"$instance\"}", "legendFormat": "{{instance}} 1m", "refId": "A" },
-        { "expr": "node_load5{job=\"node-hosts\", instance=~\"$instance\"}", "legendFormat": "{{instance}} 5m", "refId": "B" }
+        { "expr": "node_load1{job=\"node-hosts\", node=~\"$node\"}", "legendFormat": "{{node}} 1m", "refId": "A" },
+        { "expr": "node_load5{job=\"node-hosts\", node=~\"$node\"}", "legendFormat": "{{node}} 5m", "refId": "B" }
       ],
       "fieldConfig": {
         "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
@@ -161,13 +161,13 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "targets": [
         {
-          "expr": "sum by (instance) (rate(node_network_receive_bytes_total{job=\"node-hosts\", instance=~\"$instance\", device!~\"lo|veth.*|podman.*|cni.*\"}[5m]))",
-          "legendFormat": "{{instance}} RX",
+          "expr": "sum by (node) (rate(node_network_receive_bytes_total{job=\"node-hosts\", node=~\"$node\", device!~\"lo|veth.*|podman.*|cni.*\"}[5m]))",
+          "legendFormat": "{{node}} RX",
           "refId": "A"
         },
         {
-          "expr": "-sum by (instance) (rate(node_network_transmit_bytes_total{job=\"node-hosts\", instance=~\"$instance\", device!~\"lo|veth.*|podman.*|cni.*\"}[5m]))",
-          "legendFormat": "{{instance}} TX",
+          "expr": "-sum by (node) (rate(node_network_transmit_bytes_total{job=\"node-hosts\", node=~\"$node\", device!~\"lo|veth.*|podman.*|cni.*\"}[5m]))",
+          "legendFormat": "{{node}} TX",
           "refId": "B"
         }
       ],

@@ -4,7 +4,7 @@
   "tags": ["homelab", "tailscale", "mesh"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "editable": true,
   "time": { "from": "now-6h", "to": "now" },
@@ -12,11 +12,11 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Tailscale Exporter Status",
+      "title": "Tailscale API",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "up{job=\"tailscale-api\"}", "legendFormat": "tailscale-api", "refId": "A" }
+        { "expr": "tailscale_up", "refId": "A" }
       ],
       "fieldConfig": {
         "defaults": {
@@ -31,36 +31,54 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Tailnet Devices (API)",
+      "title": "Devices Online",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 4, "w": 5, "x": 4, "y": 0 },
       "targets": [
-        { "expr": "count(tailscale_device_info) or sum(tailscale_devices_total)", "refId": "A" }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Monitored Client Nodes",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
-      "targets": [
-        { "expr": "count(up{job=\"tailscale-clients\"} == 1)", "refId": "A" }
+        { "expr": "sum(tailscale_devices_online)", "refId": "A" }
       ],
       "fieldConfig": {
         "defaults": {
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] }
         },
         "overrides": []
       }
     },
     {
+      "id": 3,
+      "type": "stat",
+      "title": "Total Tailnet Devices",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 9, "y": 0 },
+      "targets": [
+        { "expr": "count(tailscale_devices_info)", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
       "id": 4,
+      "type": "stat",
+      "title": "Updates Available",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 0 },
+      "targets": [
+        { "expr": "sum(tailscale_devices_update_available)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
       "type": "stat",
       "title": "Client Health Warnings",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
       "targets": [
         { "expr": "sum(tailscaled_health_messages{job=\"tailscale-clients\", type=\"warning\"})", "refId": "A" }
       ],
@@ -72,61 +90,117 @@
       }
     },
     {
-      "id": 5,
-      "type": "timeseries",
-      "title": "Tailscale Inbound Traffic (Direct vs DERP)",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
-      "targets": [
-        {
-          "expr": "sum by (instance, path) (rate(tailscaled_inbound_bytes_total{job=\"tailscale-clients\"}[5m]))",
-          "legendFormat": "{{instance}} ({{path}})",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": { "unit": "Bps", "custom": { "drawStyle": "line", "fillOpacity": 15 } },
-        "overrides": []
-      }
-    },
-    {
       "id": 6,
-      "type": "timeseries",
-      "title": "Tailscale Outbound Traffic (Direct vs DERP)",
+      "type": "table",
+      "title": "Tailnet Device Inventory",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "gridPos": { "h": 9, "w": 16, "x": 0, "y": 4 },
       "targets": [
         {
-          "expr": "sum by (instance, path) (rate(tailscaled_outbound_bytes_total{job=\"tailscale-clients\"}[5m]))",
-          "legendFormat": "{{instance}} ({{path}})",
+          "expr": "tailscale_devices_online * on(id) group_left(hostname, os, client_version, tailscale_ip) tailscale_devices_info",
+          "format": "table",
+          "instant": true,
           "refId": "A"
         }
       ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "id": true, "instance": true, "job": true, "tailnet": true, "__name__": true },
+            "renameByName": {
+              "hostname": "Host",
+              "tailscale_ip": "Tailscale IP",
+              "os": "OS",
+              "client_version": "Version",
+              "Value": "Online"
+            }
+          }
+        }
+      ],
       "fieldConfig": {
-        "defaults": { "unit": "Bps", "custom": { "drawStyle": "line", "fillOpacity": 15 } },
-        "overrides": []
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Online" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "OFFLINE", "color": "red" }, "1": { "text": "ONLINE", "color": "green" } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 7,
-      "type": "timeseries",
-      "title": "Dropped Packets (Inbound / Outbound)",
+      "type": "table",
+      "title": "Auth Keys — Days Until Expiry",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 4 },
       "targets": [
         {
-          "expr": "sum by (instance, reason) (rate(tailscaled_inbound_dropped_packets_total{job=\"tailscale-clients\"}[5m]))",
-          "legendFormat": "in-drop {{instance}} ({{reason}})",
+          "expr": "(tailscale_keys_expires_timestamp - time()) / 86400",
+          "format": "table",
+          "instant": true,
           "refId": "A"
-        },
+        }
+      ],
+      "transformations": [
         {
-          "expr": "sum by (instance, reason) (rate(tailscaled_outbound_dropped_packets_total{job=\"tailscale-clients\"}[5m]))",
-          "legendFormat": "out-drop {{instance}} ({{reason}})",
-          "refId": "B"
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "instance": true, "job": true, "tailnet": true, "__name__": true },
+            "renameByName": { "id": "Key ID", "Value": "Days Left" }
+          }
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "pps", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
+        "defaults": {
+          "unit": "d",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 7 }, { "color": "green", "value": 14 }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Tailscale Client Inbound Traffic (Direct vs DERP)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "targets": [
+        {
+          "expr": "sum by (node, path) (rate(tailscaled_inbound_bytes_total{job=\"tailscale-clients\"}[5m]))",
+          "legendFormat": "{{node}} ({{path}})",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "Bps", "custom": { "drawStyle": "line", "fillOpacity": 15 } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Tailscale Client Outbound Traffic (Direct vs DERP)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "targets": [
+        {
+          "expr": "sum by (node, path) (rate(tailscaled_outbound_bytes_total{job=\"tailscale-clients\"}[5m]))",
+          "legendFormat": "{{node}} ({{path}})",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "Bps", "custom": { "drawStyle": "line", "fillOpacity": 15 } },
         "overrides": []
       }
     }
