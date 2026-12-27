@@ -628,6 +628,8 @@ services:
     environment:
       DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
+      AFFINE_SERVER_EXTERNAL_URL: https://affine.${TAILNET_DOMAIN:-komodo-sole.ts.net}
+      AFFINE_SERVER_HTTPS: "true"
     volumes:
       - cp-affine-config:/root/.affine/config
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/root/.affine/config/config.json:ro"
@@ -648,6 +650,8 @@ services:
     environment:
       DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
+      AFFINE_SERVER_EXTERNAL_URL: https://affine.${TAILNET_DOMAIN:-komodo-sole.ts.net}
+      AFFINE_SERVER_HTTPS: "true"
     volumes:
       - cp-affine-config:/root/.affine/config
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/affine/config/config.json:/root/.affine/config/config.json:ro"
@@ -806,11 +810,10 @@ services:
     container_name: cp-tailscale-hermes
     profiles: ["control-plane-remote"]
     restart: unless-stopped
-    hostname: "hermes"
-    extra_hosts:
-      - "host.containers.internal:host-gateway"
+    network_mode: host
     environment:
       - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_HOSTNAME=hermes
       - TS_STATE_DIR=/var/lib/tailscale
       - TS_USERSPACE=true
       - TS_SERVE_CONFIG=/config/serve.json
@@ -819,8 +822,6 @@ services:
     volumes:
       - cp-tailscale-hermes-state:/var/lib/tailscale
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/tailscale/serve-hermes.json:/config/serve.json:ro"
-    networks:
-      - local-mesh
     labels:
       - "io.containers.autoupdate=registry"
 
