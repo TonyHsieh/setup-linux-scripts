@@ -4,88 +4,222 @@
   "tags": ["homelab", "topology", "dependencies"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 3,
   "refresh": "30s",
   "editable": true,
   "time": { "from": "now-1h", "to": "now" },
   "panels": [
     {
       "id": 1,
-      "type": "stat",
-      "title": "Required Services Healthy",
+      "type": "table",
+      "title": "Tier 0 — Foundation (REQUIRED)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(homelab_topology_node{tier=\"required\"})", "refId": "A" }
+        {
+          "expr": "homelab_topology_node{layer=\"foundation\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [{ "displayName": "Component", "desc": false }]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true, "layer": true },
+            "renameByName": { "title": "Component", "Value": "Status" }
+          }
+        }
       ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 10 }] }
-        },
-        "overrides": []
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "center" },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "basic" } }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 2,
-      "type": "stat",
-      "title": "Required Services Down",
+      "type": "table",
+      "title": "Tier 1 — Control Plane (REQUIRED)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "count(homelab_topology_node{tier=\"required\"} == 0) or vector(0)", "refId": "A" }
+        {
+          "expr": "homelab_topology_node{layer=\"control-plane\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [{ "displayName": "Component", "desc": false }]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true, "layer": true },
+            "renameByName": { "title": "Component", "Value": "Status" }
+          }
+        }
       ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
-        },
-        "overrides": []
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "center" },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "basic" } }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 3,
-      "type": "stat",
-      "title": "Optional Services Online",
+      "type": "table",
+      "title": "Tier 2 — Workers & Mesh (OPTIONAL)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "sum(homelab_topology_node{tier=\"optional\"})", "refId": "A" }
+        {
+          "expr": "homelab_topology_node{layer=~\"workers|observability\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [{ "displayName": "Component", "desc": false }]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true, "layer": true },
+            "renameByName": { "title": "Component", "Value": "Status" }
+          }
+        }
       ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
-        },
-        "overrides": []
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "center" },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "OFFLINE", "color": "orange" }, "1": { "text": "UP", "color": "green" } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "basic" } }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 4,
-      "type": "stat",
-      "title": "Optional Services Offline / Asleep",
+      "type": "table",
+      "title": "Tier 3 — Local Apps (OPTIONAL)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "count(homelab_topology_node{tier=\"optional\"} == 0) or vector(0)", "refId": "A" }
+        {
+          "expr": "homelab_topology_node{layer=\"apps\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [{ "displayName": "Component", "desc": false }]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true, "layer": true },
+            "renameByName": { "title": "Component", "Value": "Status" }
+          }
+        }
       ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] }
-        },
-        "overrides": []
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "center" },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "OFFLINE", "color": "orange" }, "1": { "text": "UP", "color": "green" } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "basic" } }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 5,
+      "type": "text",
+      "title": "Live Family Tree — Top (Most Critical) → Bottom (Optional)",
+      "gridPos": { "h": 15, "w": 12, "x": 0, "y": 8 },
+      "options": {
+        "mode": "html",
+        "content": "<div id=\"hl-tree-wrap\" style=\"font-family: Inter, system-ui, sans-serif; padding: 6px; color: #e2e8f0; font-size: 12px;\">\n  <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 0 4px;\">\n    <span id=\"hl-tree-meta\" style=\"font-size: 11px; color: #94a3b8;\">Loading live topology from Prometheus…</span>\n    <button id=\"hl-tree-refresh\" type=\"button\" style=\"background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px; padding: 3px 10px; font-size: 11px; cursor: pointer; font-weight: 600;\">↻ Refresh Tree</button>\n  </div>\n  <div id=\"hl-tree-root\" style=\"display: flex; flex-direction: column; align-items: center; gap: 6px;\"></div>\n</div>\n<script>\n(function () {\n  const root = document.getElementById('hl-tree-root');\n  const meta = document.getElementById('hl-tree-meta');\n  const btn  = document.getElementById('hl-tree-refresh');\n  if (!root || !btn) return;\n\n  const esc = (s) => String(s || '').replace(/[&<>\"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n\n  async function promQuery(q) {\n    const r = await fetch('/api/datasources/proxy/uid/prometheus/api/v1/query?query=' + encodeURIComponent(q), { credentials: 'same-origin' });\n    if (!r.ok) throw new Error('HTTP ' + r.status);\n    const j = await r.json();\n    return (j && j.data && j.data.result) || [];\n  }\n\n  function cardHtml(n, parentsMap) {\n    const up = Number(n.val) === 1;\n    const req = n.tier === 'required';\n    const borderColor = up ? (req ? '#22c55e' : '#38bdf8') : (req ? '#ef4444' : '#f59e0b');\n    const borderStyle = req ? 'solid' : 'dashed';\n    const bg = n.id === 'envy' ? (up ? '#14532d' : '#7f1d1d') : (req ? '#1e293b' : '#0f172a');\n    const dot = up ? '#22c55e' : (req ? '#ef4444' : '#f59e0b');\n    const statusTxt = up ? 'UP' : (req ? 'DOWN' : 'OFFLINE');\n    const parents = parentsMap[n.id] || [];\n    const parentLine = parents.length ? '← ' + parents.join(', ') : (req ? 'ROOT HOST' : 'STANDALONE');\n    return `<div style=\"background:${bg};border:1.5px ${borderStyle} ${borderColor};border-radius:6px;padding:6px 10px;text-align:center;min-width:96px;box-shadow:0 1px 4px rgba(0,0,0,0.25);\">\n      <div style=\"display:flex;align-items:center;justify-content:center;gap:5px;font-weight:600;color:#f8fafc;\">\n        <span style=\"width:7px;height:7px;border-radius:50%;background:${dot};display:inline-block;\"></span>\n        <span>${esc(n.title)}</span>\n      </div>\n      <div style=\"font-size:10px;color:#94a3b8;margin-top:2px;\">${esc(parentLine)} · <strong style=\"color:${dot};\">${statusTxt}</strong></div>\n    </div>`;\n  }\n\n  async function renderTree() {\n    btn.disabled = true;\n    btn.textContent = '↻ Refreshing…';\n    try {\n      const [nodeRes, edgeRes] = await Promise.all([\n        promQuery('homelab_topology_node'),\n        promQuery('homelab_topology_edge')\n      ]);\n      const nodesById = {};\n      for (const s of nodeRes) {\n        const m = s.metric || {};\n        if (!m.id) continue;\n        nodesById[m.id] = { id: m.id, title: m.title || m.id, tier: m.tier || 'optional', layer: m.layer || 'apps', val: s.value ? s.value[1] : '0' };\n      }\n      const parentsMap = {};\n      const seenEdge = new Set();\n      for (const e of edgeRes) {\n        const m = e.metric || {};\n        if (!m.source || !m.target || !nodesById[m.source] || !nodesById[m.target]) continue;\n        const key = m.source + '->' + m.target;\n        if (seenEdge.has(key)) continue;\n        seenEdge.add(key);\n        const srcTitle = nodesById[m.source].title.split(' ')[0];\n        const tag = (m.mainStat && m.mainStat.includes('optional')) ? srcTitle + ' (opt)' : srcTitle;\n        (parentsMap[m.target] = parentsMap[m.target] || []).push(tag);\n      }\n\n      const nodes = Object.values(nodesById);\n      const tiers = [\n        { label: 'ROOT · CONTROL PLANE HOST (REQUIRED)', color: '#4ade80', items: nodes.filter(n => n.id === 'envy') },\n        { label: 'TIER 0 · FOUNDATION (REQUIRED)', color: '#4ade80', items: nodes.filter(n => n.layer === 'foundation' && n.id !== 'envy') },\n        { label: 'TIER 1 · CORE CONTROL PLANE (REQUIRED)', color: '#38bdf8', items: nodes.filter(n => n.layer === 'control-plane') },\n        { label: 'TIER 2 · WORKERS & TAILNET MESH (OPTIONAL)', color: '#fbbf24', items: nodes.filter(n => n.layer === 'workers' || n.layer === 'observability') },\n        { label: 'TIER 3 · LOCAL APPS (OPTIONAL)', color: '#94a3b8', items: nodes.filter(n => n.layer === 'apps') }\n      ].filter(t => t.items.length > 0);\n\n      root.innerHTML = tiers.map((t, idx) => {\n        t.items.sort((a, b) => a.title.localeCompare(b.title));\n        const arrow = idx > 0 ? '<div style=\"color:#64748b;font-size:13px;line-height:1;\">▼</div>' : '';\n        return `${arrow}<div style=\"width:100%;${idx > 0 ? 'border-top:1px dashed #334155;padding-top:6px;' : ''}\">\n          <div style=\"text-align:center;font-size:10px;font-weight:600;color:${t.color};margin-bottom:5px;letter-spacing:0.06em;\">${esc(t.label)}</div>\n          <div style=\"display:flex;justify-content:center;gap:8px;flex-wrap:wrap;\">${t.items.map(n => cardHtml(n, parentsMap)).join('')}</div>\n        </div>`;\n      }).join('');\n\n      const now = new Date().toLocaleTimeString();\n      meta.textContent = `Live from Prometheus · ${nodes.length} nodes / ${seenEdge.size} edges · Updated ${now}`;\n    } catch (err) {\n      meta.textContent = 'Error loading topology: ' + err.message;\n    } finally {\n      btn.disabled = false;\n      btn.textContent = '↻ Refresh Tree';\n    }\n  }\n\n  btn.onclick = renderTree;\n  renderTree();\n  if (window.__hlTreeTimer) clearInterval(window.__hlTreeTimer);\n  window.__hlTreeTimer = setInterval(renderTree, 30000);\n})();\n</script>"
+      }
+    },
+    {
+      "id": 6,
       "type": "nodeGraph",
-      "title": "Interactive Dependency Tree (Green = UP, Red = DOWN; Edge Label = required / optional)",
+      "title": "Live Interactive Health Graph (Green = UP, Red = Required DOWN, Amber = Optional OFFLINE)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 4 },
+      "gridPos": { "h": 15, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "homelab_topology_node",
+          "expr": "label_replace(label_replace(homelab_topology_node == 1, \"color\", \"#22c55e\", \"\", \"\"), \"mainStat\", \"UP\", \"\", \"\") or label_replace(label_replace(homelab_topology_node{tier=\"required\"} == 0, \"color\", \"#ef4444\", \"\", \"\"), \"mainStat\", \"DOWN\", \"\", \"\") or label_replace(label_replace(homelab_topology_node{tier=\"optional\"} == 0, \"color\", \"#f59e0b\", \"\", \"\"), \"mainStat\", \"OFFLINE\", \"\", \"\")",
           "format": "table",
           "instant": true,
           "refId": "nodes"
@@ -99,21 +233,10 @@
       ],
       "transformations": [
         {
-          "id": "calculateField",
-          "filter": { "id": "byRefId", "options": "nodes" },
-          "options": {
-            "alias": "arc__down",
-            "binary": { "left": "1", "operator": "-", "right": "Value" },
-            "mode": "binary",
-            "replaceFields": false
-          }
-        },
-        {
           "id": "organize",
           "filter": { "id": "byRefId", "options": "nodes" },
           "options": {
-            "excludeByName": { "Time": true, "__name__": true, "tier": true, "layer": true },
-            "renameByName": { "Value": "arc__up" }
+            "excludeByName": { "Time": true, "__name__": true, "tier": true, "layer": true, "Value": true }
           }
         },
         {
@@ -125,94 +248,7 @@
         }
       ],
       "options": {
-        "nodes": {
-          "arcs": [
-            { "field": "arc__up", "color": "green" },
-            { "field": "arc__down", "color": "red" }
-          ]
-        }
-      }
-    },
-    {
-      "id": 6,
-      "type": "table",
-      "title": "Critical Path — Required Services",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 18 },
-      "targets": [
-        {
-          "expr": "homelab_topology_node{tier=\"required\"}",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true },
-            "renameByName": { "title": "Service", "layer": "Layer", "Value": "Status" }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Status" },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
-                ]
-              },
-              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 7,
-      "type": "table",
-      "title": "Optional / Degradable Services & Workers",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 18 },
-      "targets": [
-        {
-          "expr": "homelab_topology_node{tier=\"optional\"}",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": { "Time": true, "__name__": true, "id": true, "subTitle": true, "tier": true },
-            "renameByName": { "title": "Service / Node", "layer": "Layer", "Value": "Status" }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Status" },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  { "type": "value", "options": { "0": { "text": "OFFLINE", "color": "orange" }, "1": { "text": "UP", "color": "green" } } }
-                ]
-              },
-              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
-            ]
-          }
-        ]
+        "layoutAlgorithm": "layered"
       }
     }
   ]

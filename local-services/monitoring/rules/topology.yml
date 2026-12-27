@@ -172,74 +172,70 @@ groups:
           layer: "apps"
 
       # ------------------------------------------------------------------------
-      # Dependency Edges: source -> target (mainStat = required | optional)
+      # Dependency Edges: parent (more critical) -> child (dependent)
+      # Ordered as a clean tree so Grafana Node Graph lays out strictly by tier.
       # ------------------------------------------------------------------------
-      # Foundation hosted on Envy
+      # Level 0 (Envy) -> Level 1 (Required Foundation)
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-postgres->envy", source: "cp-postgres", target: "envy", mainStat: "required" }
+        labels: { id: "envy->cp-postgres", source: "envy", target: "cp-postgres", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-redis->envy", source: "cp-redis", target: "envy", mainStat: "required" }
+        labels: { id: "envy->cp-redis", source: "envy", target: "cp-redis", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "traefik-ingress->envy", source: "traefik-ingress", target: "envy", mainStat: "required" }
+        labels: { id: "envy->cp-prometheus", source: "envy", target: "cp-prometheus", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-prometheus->envy", source: "cp-prometheus", target: "envy", mainStat: "required" }
+        labels: { id: "envy->traefik-ingress", source: "envy", target: "traefik-ingress", mainStat: "required" }
 
-      # Control Plane dependencies
+      # Level 1 (Foundation) -> Level 2 (Required Control Plane)
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-affine->cp-postgres", source: "cp-affine", target: "cp-postgres", mainStat: "required" }
+        labels: { id: "cp-postgres->cp-affine", source: "cp-postgres", target: "cp-affine", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-affine->cp-redis", source: "cp-affine", target: "cp-redis", mainStat: "required" }
+        labels: { id: "cp-redis->cp-affine", source: "cp-redis", target: "cp-affine", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-affine->cp-litellm", source: "cp-affine", target: "cp-litellm", mainStat: "optional" }
-
+        labels: { id: "cp-postgres->cp-forgejo", source: "cp-postgres", target: "cp-forgejo", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-forgejo->cp-postgres", source: "cp-forgejo", target: "cp-postgres", mainStat: "required" }
-
+        labels: { id: "cp-redis->cp-litellm", source: "cp-redis", target: "cp-litellm", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-litellm->cp-redis", source: "cp-litellm", target: "cp-redis", mainStat: "required" }
-      - record: homelab_topology_edge
-        expr: vector(1)
-        labels: { id: "cp-litellm->asus-wsl", source: "cp-litellm", target: "asus-wsl", mainStat: "optional" }
-
-      # Observability dependencies
-      - record: homelab_topology_edge
-        expr: vector(1)
-        labels: { id: "cp-grafana->cp-prometheus", source: "cp-grafana", target: "cp-prometheus", mainStat: "required" }
+        labels: { id: "cp-prometheus->cp-grafana", source: "cp-prometheus", target: "cp-grafana", mainStat: "required" }
       - record: homelab_topology_edge
         expr: vector(1)
         labels: { id: "cp-prometheus->cp-blackbox", source: "cp-prometheus", target: "cp-blackbox", mainStat: "required" }
+
+      # Level 2 (Control Plane / Foundation) -> Level 3 (Optional Workers & Apps)
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-litellm->cp-affine", source: "cp-litellm", target: "cp-affine", mainStat: "optional (AI)" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-litellm->asus-wsl", source: "cp-litellm", target: "asus-wsl", mainStat: "optional (GPU)" }
       - record: homelab_topology_edge
         expr: vector(1)
         labels: { id: "cp-prometheus->cp-tailscale-exporter", source: "cp-prometheus", target: "cp-tailscale-exporter", mainStat: "optional" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-prometheus->asus-wsl", source: "cp-prometheus", target: "asus-wsl", mainStat: "optional" }
-      - record: homelab_topology_edge
-        expr: vector(1)
         labels: { id: "cp-prometheus->thinkpad", source: "cp-prometheus", target: "thinkpad", mainStat: "optional" }
-
-      # Optional Local Apps dependencies
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "bentopdf->traefik-ingress", source: "bentopdf", target: "traefik-ingress", mainStat: "optional" }
+        labels: { id: "traefik-ingress->bentopdf", source: "traefik-ingress", target: "bentopdf", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-open-webui", source: "traefik-ingress", target: "local-open-webui", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-ubooquity", source: "traefik-ingress", target: "local-ubooquity", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-plex", source: "traefik-ingress", target: "local-plex", mainStat: "optional" }
+
+      # Level 3 -> Level 4 (Optional Sub-dependency)
       - record: homelab_topology_edge
         expr: vector(1)
         labels: { id: "local-open-webui->local-ollama", source: "local-open-webui", target: "local-ollama", mainStat: "optional" }
-      - record: homelab_topology_edge
-        expr: vector(1)
-        labels: { id: "local-open-webui->traefik-ingress", source: "local-open-webui", target: "traefik-ingress", mainStat: "optional" }
-      - record: homelab_topology_edge
-        expr: vector(1)
-        labels: { id: "local-ubooquity->traefik-ingress", source: "local-ubooquity", target: "traefik-ingress", mainStat: "optional" }
-      - record: homelab_topology_edge
-        expr: vector(1)
-        labels: { id: "local-plex->traefik-ingress", source: "local-plex", target: "traefik-ingress", mainStat: "optional" }
