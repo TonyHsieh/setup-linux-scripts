@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Context — 2026-12-23 18:01 PST (setup-linux-scripts)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-alt: #162033;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-indigo: #818cf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .container { max-width: 1180px; margin: 0 auto; }
+
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+
+    code {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      padding: 0.12rem 0.38rem;
+      border-radius: 4px;
+      font-size: 0.86em;
+    }
+
+    pre {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      margin-top: 0.6rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.75rem 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin-bottom: 0.35rem;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-row span strong { color: var(--text-primary); }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: var(--accent-green);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+      margin: 2rem 0 0.9rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem 1.35rem;
+    }
+
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-indigo);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kv-list { list-style: none; font-size: 0.88rem; }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.34rem 0;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+
+    .kv-list li:last-child { border-bottom: none; }
+    .kv-list .k { color: var(--text-secondary); }
+    .kv-list .v { color: var(--text-primary); text-align: right; font-weight: 500; }
+
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid;
+      background: var(--bg-card);
+      font-size: 0.9rem;
+    }
+
+    .alert-green { border-color: var(--accent-green); }
+    .alert-blue  { border-color: var(--accent-blue); }
+    .alert-amber { border-color: var(--accent-amber); }
+
+    .alert-title { font-weight: 700; margin-bottom: 0.25rem; color: var(--text-primary); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+
+    th, td {
+      padding: 0.72rem 0.95rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-card-alt);
+      color: var(--accent-blue);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .pill {
+      display: inline-block;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .pill-green  { background: rgba(52, 211, 153, 0.15); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .pill-blue   { background: rgba(56, 189, 248, 0.15); color: var(--accent-blue);  border: 1px solid rgba(56, 189, 248, 0.35); }
+    .pill-indigo { background: rgba(129, 140, 248, 0.15); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.35); }
+    .pill-amber  { background: rgba(251, 191, 36, 0.15); color: var(--accent-amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .pill-rose   { background: rgba(251, 113, 133, 0.15); color: var(--accent-rose); border: 1px solid rgba(251, 113, 133, 0.35); }
+    .pill-muted  { background: rgba(148, 163, 184, 0.12); color: var(--text-secondary); border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.35rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.45rem;
+    }
+
+    .step-title { font-weight: 700; font-size: 0.98rem; color: var(--text-primary); }
+    .step-desc { font-size: 0.88rem; color: var(--text-secondary); }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Section 1: Header & Status Badge -->
+    <header>
+      <div>
+        <h1>setup-linux-scripts (v2.5) — Session Context Checkpoint</h1>
+        <div class="meta-row">
+          <span><strong>Timestamp:</strong> 2026-12-23 18:01 PST</span>
+          <span><strong>Host:</strong> <code>tonyh@AsusGA403u</code> (WSL2 <code>6.18.58.1</code>)</span>
+          <span><strong>Branch:</strong> <code>main</code> @ <code>121e45c</code> (clean, synced with <code>origin/main</code>)</span>
+          <span><strong>Rollback Tag:</strong> <code>v2.1</code> @ <code>f3046ea</code></span>
+        </div>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        v2.5 PHASE 1 + 1.5 IMPLEMENTED &amp; WORKER LIVE
+      </div>
+    </header>
+
+    <!-- Section 2: System Overview & Metrics Grid -->
+    <h2>1. System Overview &amp; Metrics Grid</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Workspace Environment</h3>
+        <ul class="kv-list">
+          <li><span class="k">Repository</span><span class="v"><code>~/_Projects/setup-linux-scripts</code></span></li>
+          <li><span class="k">Git HEAD</span><span class="v"><code>121e45c</code> (<code>origin/main</code> 0/0)</span></li>
+          <li><span class="k">Rollback Baseline</span><span class="v"><code>v2.1</code> @ <code>f3046ea</code></span></li>
+          <li><span class="k">Node Role</span><span class="v"><span class="pill pill-blue">NODE_ROLE=worker</span></span></li>
+          <li><span class="k">Tailscale Host</span><span class="v"><code>asus-wsl</code> (<code>100.71.131.18</code>)</span></li>
+          <li><span class="k">Dynamic GPU Sidecar</span><span class="v"><code>asus-gpu.komodo-sole.ts.net</code></span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Declarative Stack &amp; v2.5 State</h3>
+        <ul class="kv-list">
+          <li><span class="k">Home Manager</span><span class="v">Synced via <code>./bootstrap.sh --role worker</code></span></li>
+          <li><span class="k">SOPS Control Plane</span><span class="v"><span class="pill pill-green">secrets/control-plane.enc.yaml</span></span></li>
+          <li><span class="k">Layer 3 Sandbox</span><span class="v">Verified (<code>safeGit</code> + <code>agent-airgap</code>)</span></li>
+          <li><span class="k">Traefik Ingress</span><span class="v">Recreated (<code>127.0.0.1:8088</code> + <code>:8081</code>)</span></li>
+          <li><span class="k">Primary Local LLM</span><span class="v"><code>local-strata</code> (Up 18h, healthy)</span></li>
+          <li><span class="k">AI Agent CLI Lock</span><span class="v"><code>opencode 2.6.7</code>, <code>claude 2.1.357</code>, <code>hermes 1.0.7</code></span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Multi-Machine Matrix</h3>
+        <ul class="kv-list">
+          <li><span class="k">AsusGA403u (<code>wsl</code> / <code>tonyh</code>)</span><span class="v"><span class="pill pill-green">Worker Live @ 121e45c</span></span></li>
+          <li><span class="k">HP ENVY (<code>cachyos</code> / <code>thsieh01</code>)</span><span class="v"><span class="pill pill-rose">NEXT: Deploy Control Plane</span></span></li>
+          <li><span class="k">CachyOS Desktop (<code>thsieh</code>)</span><span class="v"><span class="pill pill-amber">Needs pull + --role worker</span></span></li>
+          <li><span class="k">macOS Apple Silicon (<code>darwin</code>)</span><span class="v"><span class="pill pill-amber">Needs pull + --role worker</span></span></li>
+          <li><span class="k">External Repo</span><span class="v"><code>evaluating-ai-systems</code> (pending commit)</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Section 3: Key Accomplishments & Incident Resolutions -->
+    <h2>2. Key Technical Accomplishments &amp; Solved Incidents</h2>
+
+    <div class="alert alert-green">
+      <div class="alert-title">v2.5 Phase 1 &amp; Phase 1.5 Control Plane Implemented (Baseline Tagged <code>v2.1</code>)</div>
+      Tagged the clean pre-control-plane baseline as <code>v2.1</code> (<code>f3046ea</code>) for safe rollback, then implemented the full Always-On Control Plane + Observability stack: role flags &amp; <code>tag:control-plane</code> single-leader guard in <code>bootstrap.sh</code>, <code>profiles: ["control-plane"]</code> services (<code>redis:7-alpine</code>, shared <code>pgvector/pgvector:pg16</code>, <code>litellm</code>, <code>forgejo:15-rootless</code>, <code>affine_migration</code>, <code>affine</code>, <code>prometheus</code>, <code>blackbox</code>, <code>tailscale-exporter</code>, <code>grafana</code>), 5 control-plane Tailscale Serve JSON configs, ephemeral SOPS decryption in <code>jl control-plane-up</code>, and <code>secrets/control-plane.enc.yaml</code> encrypted and committed.
+    </div>
+
+    <div class="alert alert-blue">
+      <div class="alert-title">Dynamic GPU Worker Endpoint (<code>asus-gpu.komodo-sole.ts.net</code> &amp; <code>https://gpu.localhost</code>)</div>
+      Added an unpublished internal Traefik entrypoint (<code>:8081</code>), priority-100 dynamic routers on <code>strata</code>, <code>llama-cpp</code>, and <code>ollama</code>, a priority-1 fallback to host <code>ollama.service</code> (<code>host.containers.internal:11434</code>), symmetric 8 GiB VRAM mutual exclusion in <code>jl up-llm</code>, and the <code>tailscale-gpu</code> sidecar (<code>jl up-gpu-remote</code>). Switching engines on the GPU laptop now flips <code>https://asus-gpu.komodo-sole.ts.net/v1</code> automatically with zero reconfiguration on Envy.
+    </div>
+
+    <div class="alert alert-amber">
+      <div class="alert-title">Post-Upgrade Nix Store Pinning &amp; Layer 3 Sandbox Verified</div>
+      Documented post-<code>jl update-agents</code> service restarts across <code>README.md</code>, <code>docs/prime-directives.md</code>, <code>docs/herdr-guide.md</code>, <code>local-services/justfile</code>, and <code>SKILL.md</code> (including <code>agy remote-control stop &amp;&amp; start</code>, <code>hermes-gateway.service</code>, <code>herdr</code>, and <code>jl build-agent-image</code>). Rebuilt and smoke-tested <code>localhost/agent-sandbox:latest</code> (confirmed <code>opencode</code>, <code>claude</code>, <code>hermes</code>, <code>safeGit</code> force-push block, and <code>agent-airgap</code> blocking <code>1.1.1.1</code>).
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Incident / Gotcha</th>
+            <th>Root Cause Diagnosed</th>
+            <th>Permanent Fix Applied</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pill pill-rose">Compose Interpolation</span><br/><code>jl up-gpu-remote</code> failed on worker</td>
+            <td><code>docker-compose</code> v2 evaluates <code>${VAR:?...}</code> across the entire <code>docker-compose.yml</code> <em>before</em> filtering by <code>--profile</code>, blocking worker commands when control-plane secrets aren't exported.</td>
+            <td>Switched control-plane secret vars to <code>:-</code> in <code>local-services/docker-compose.yml</code> and moved strict non-empty secret validation into <code>control-plane-up</code> in <code>local-services/justfile</code> (<code>121e45c</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-amber">Tailscale OAuth Scopes</span><br/><code>GET /devices</code> returned 404</td>
+            <td>Existing OAuth client in <code>secrets/tailscale.enc.yaml</code> only had <code>keys:write</code> (returned 200 on <code>/keys</code>, 404 on <code>/devices</code>); Tailscale locks OAuth scopes at creation time.</td>
+            <td>Wired <code>control-plane-up</code> to prefer <code>TS_OAUTH_*</code> from <code>secrets/control-plane.enc.yaml</code> (dedicated read-only <code>devices:core:read</code> + <code>keys:read</code> client) with fallback to <code>tailscale.enc.yaml</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-blue">Sandbox CLI Invocation</span><br/><code>exec: "-c"</code> &amp; missing <code>which</code></td>
+            <td><code>nix/docker/agent-sandbox.nix</code> sets <code>agent-entrypoint</code> as <code>Cmd</code> (not <code>Entrypoint</code>) and omits <code>which</code>; passing bare <code>-c</code> overrode <code>Cmd</code>.</td>
+            <td>Use <code>bash -c "command -v ..."</code> for one-liners and create <code>podman network create --internal agent-airgap</code> before standalone air-gap smoke tests.</td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-indigo">Pre-Restart AGY Sandbox</span><br/><code>exec /proc/self/exe: ENOENT</code></td>
+            <td>Running <code>jl update-agents</code> replaced the underlying <code>antigravity-cli</code> store path while an active <code>agy</code> process still held the old binary.</td>
+            <td>Added post-upgrade restart docs &amp; <code>jl update-agents</code> reminder (<code>agy remote-control stop &amp;&amp; agy remote-control start --name "asus-agy-laptop"</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 4: Feature Status & Active Endpoints Matrix -->
+    <h2>3. Feature Status &amp; Active Endpoints Matrix</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Service / Node</th>
+            <th>Container / Unit</th>
+            <th>Endpoint(s)</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Dynamic GPU Sidecar</strong></td>
+            <td><code>local-tailscale-gpu</code></td>
+            <td><code>https://asus-gpu.komodo-sole.ts.net/v1</code><br/><code>https://gpu.localhost</code></td>
+            <td><span class="pill pill-green">Up 27m</span></td>
+            <td>Proxies Tailnet :443 → internal Traefik <code>:8081</code> → active GPU container (or host Ollama fallback).</td>
+          </tr>
+          <tr>
+            <td><strong>Strata CUDA MoE</strong></td>
+            <td><code>local-strata</code></td>
+            <td><code>http://127.0.0.1:8080/v1</code><br/><code>https://strata.localhost</code></td>
+            <td><span class="pill pill-green">Up 18h (healthy)</span></td>
+            <td>Currently claiming <code>asus-gpu.komodo-sole.ts.net</code> (priority 100); loopback-only host bind.</td>
+          </tr>
+          <tr>
+            <td><strong>Traefik v3 Ingress</strong></td>
+            <td><code>traefik-ingress</code></td>
+            <td><code>https://*.localhost</code><br/><code>http://127.0.0.1:8088</code></td>
+            <td><span class="pill pill-green">Up 29m</span></td>
+            <td>Recreated with loopback-only dashboard <code>127.0.0.1:8088</code> + internal-only <code>:8081</code> GPU entrypoint.</td>
+          </tr>
+          <tr>
+            <td><strong>Open WebUI</strong></td>
+            <td><code>local-open-webui</code></td>
+            <td><code>https://chat.localhost</code></td>
+            <td><span class="pill pill-green">Up 17h</span></td>
+            <td>Wired to <code>http://local-strata:8080/v1</code> inside <code>local-mesh</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>v2.5 Control Plane</strong><br/>(LiteLLM, Forgejo, AFFiNE, Prometheus, Grafana)</td>
+            <td><code>cp-*</code> (on Envy)</td>
+            <td><code>litellm / git / affine / hermes / grafana</code><br/>(<code>*.localhost</code> &amp; <code>*.komodo-sole.ts.net</code>)</td>
+            <td><span class="pill pill-amber">Ready to deploy on Envy</span></td>
+            <td>Secrets encrypted in <code>secrets/control-plane.enc.yaml</code>; code pushed at <code>121e45c</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 5: Prioritized Resumption Checklist -->
+    <h2>4. Prioritized Resumption Checklist</h2>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">1. Deploy Always-On Control Plane + Observability on HP ENVY</span>
+        <span class="pill pill-rose">HIGH — IMMEDIATE NEXT</span>
+      </div>
+      <div class="step-desc">
+        Ensure <code>envy</code> holds <code>tag:control-plane</code> in Tailscale ACLs, pull <code>121e45c</code>, activate the control-plane role (decrypts <code>secrets/control-plane.enc.yaml</code> in memory), bring up the 5 Tailscale Serve sidecars, and verify all containers and probes:
+      </div>
+      <pre>cd ~/_Projects/setup-linux-scripts &amp;&amp; git pull --ff-only
+./bootstrap.sh --role control-plane --with-tailscale-metrics
+jl certs &amp;&amp; jl control-plane-remote-up &amp;&amp; jl control-plane-status</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">2. Verify End-to-End LiteLLM Failover &amp; Grafana Weather Map</span>
+        <span class="pill pill-amber">MEDIUM — VERIFICATION</span>
+      </div>
+      <div class="step-desc">
+        From Envy or any Tailnet device, confirm <code>https://asus-gpu.komodo-sole.ts.net/v1/models</code> responds, test LiteLLM <code>tier-local</code> → <code>tier-cloud</code> failover when Strata is stopped, import Grafana dashboards <code>24177</code> &amp; <code>24178</code>, and configure AFFiNE BYOK against LiteLLM. Also enable <code>--with-tailscale-metrics</code> on <code>AsusGA403u</code> if you want per-node Tailscale client metrics scraped by Envy's Prometheus:
+      </div>
+      <pre># On AsusGA403u (optional, if --with-tailscale-metrics wasn't passed earlier):
+./bootstrap.sh --role worker --with-tailscale-metrics
+# On Envy: verify LiteLLM reaches asus-gpu &amp; falls back cleanly
+curl -sf https://asus-gpu.komodo-sole.ts.net/v1/models | jq .</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">3. Sync Remaining Worker Machines &amp; External Repo</span>
+        <span class="pill pill-indigo">NEXT MACHINE</span>
+      </div>
+      <div class="step-desc">
+        Pull <code>121e45c</code> on other laptops/desktops (CachyOS <code>thsieh</code>, macOS <code>darwin</code>) and run <code>./bootstrap.sh --role worker --with-tailscale-metrics</code>. Review and commit pending <code>litellm==1.114.2</code> + <code>.envrc</code> updates in <code>~/_Projects/evaluating-ai-systems</code>.
+      </div>
+      <pre>cd ~/_Projects/setup-linux-scripts &amp;&amp; git pull --ff-only &amp;&amp; ./bootstrap.sh --role worker --with-tailscale-metrics</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <span class="step-title">4. Phase 2 &amp; Phase 3 Roadmap (Once Control Plane is Stable)</span>
+        <span class="pill pill-blue">NEXT MILESTONE</span>
+      </div>
+      <div class="step-desc">
+        Configure Forgejo <code>main</code>-only Push Mirrors to GitHub, implement <code>scripts/gate.sh</code> (deterministic test gate + 2-strike escalation to <code>tier-cloud</code>), and implement Phase 3 encrypted <code>restic</code> + <code>rclone</code> offsite backups (<code>scripts/backup-control-plane.sh</code> &amp; <code>scripts/restore-control-plane-test.sh</code>).
+      </div>
+    </div>
+
+    <!-- Section 6: Git Commit & File Audit -->
+    <h2>5. Git Commit &amp; File Audit</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Commit SHA</th>
+            <th>Tag / Ref</th>
+            <th>Summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>121e45c</code></td>
+            <td><code>HEAD / origin/main</code></td>
+            <td><code>fix(compose): move control-plane required secret checks into justfile so worker profiles work without CP secrets</code></td>
+          </tr>
+          <tr>
+            <td><code>d02e4c1</code></td>
+            <td><code>main~1</code></td>
+            <td><code>feat(control-plane): implement v2.5 Phase 1 &amp; 1.5 control plane, observability, and dynamic GPU endpoint</code></td>
+          </tr>
+          <tr>
+            <td><code>f3046ea</code></td>
+            <td><code>tag: v2.1</code></td>
+            <td><code>chore(nix): update llm-agents lock and save 2026-12-23 context</code> (Pre-control-plane rollback baseline)</td>
+          </tr>
+          <tr>
+            <td><code>e06f8ea</code></td>
+            <td><code>main~3</code></td>
+            <td><code>docs(agents): document post-upgrade service restarts after jl update-agents</code></td>
+          </tr>
+          <tr>
+            <td><code>9cb6943</code></td>
+            <td><code>main~4</code></td>
+            <td><code>docs(skills): document WSL2 compose split, air-gap sandbox, and SOPS/justfile guardrails</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      <span>Generated 2026-12-23 18:01 PST on <code>tonyh@AsusGA403u</code></span>
+      <span>Saved via <code>save-current-context</code> skill — Antigravity CLI</span>
+    </footer>
+
+  </div>
+</body>
+</html>

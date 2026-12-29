@@ -101,6 +101,13 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Open WebUI Wiring:** Use `jl up-strata-webui` to sync `http://local-strata:8080/v1`
   and Strata's live bearer key into `/app/backend/data/webui.db` (`config` table uses
   columns `key`, `value`).
+- **Dynamic GPU Worker Endpoint (`<id>-gpu.komodo-sole.ts.net` & `https://gpu.localhost`):**
+  `tailscale-gpu` (`jl up-gpu-remote`, `serve-gpu.json`) proxies Tailnet `:443` to
+  Traefik's unpublished internal `:8081` (`gpu`) entrypoint. `strata`, `llama-cpp`, and
+  `ollama` register `priority=100` routers on `gpu` + `gpu.localhost`, while
+  `traefik/dynamic.yml` provides a `priority=1` fallback to host `ollama.service`
+  (`host.containers.internal:11434`). Keep 8 GiB VRAM mutual exclusion symmetric across
+  `up-strata`, `up-qwen4`, and `up-llm`.
 
 ## 5. Benchmarking Local MoE Engines (`jl bench-llm`)
 
@@ -144,7 +151,10 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
   `claude-code`, and `hermes-agent` via `llmPkgs`, uses `agent-entrypoint` to dispatch
   `$AGENT_KIND`, and puts `safeGit` (single source of truth in
   `templates/agent-sandbox/overlay.nix`) first in `PATH`. In Nix, inspect image
-  `Cmd`/`Env` via `.conf` (not `.config`).
+  `Cmd`/`Env` via `.conf` (not `.config`). `agent-entrypoint` is set as `Cmd` (not
+  `Entrypoint`) and `which` is not installed — run ad-hoc one-liners with
+  `bash -c "command -v ..."` rather than `-c "which ..."`, and create
+  `podman network create --internal agent-airgap` before standalone air-gap smoke tests.
 
 ## 8. Aligned Nixpkgs + Home Manager Upgrades
 
@@ -155,6 +165,8 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
     ```bash
     agy remote-control stop && agy remote-control start --name "asus-agy-laptop"
     ```
+    If a running `agy` session hits `sandbox setup: exec /proc/self/exe: no such file or directory`
+    after an upgrade, restarting `agy` (and `agy remote-control`) clears it.
   - **Other Nix-backed agent daemons (if active):** Refresh `hermes-gateway.service` /
     `nix-webapp-dist.conf` and restart (`systemctl --user daemon-reload && hermes -p default gateway restart`),
     restart Herdr (`jl herdr-down && jl herdr-up` when panes are idle), and rebuild the Layer 3
@@ -204,7 +216,13 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 ## 10. Repo Guardrails: Compose, Justfile, SOPS & Scripts
 
 - **Loopback-only dev ports:** Bind local dev/admin ports (`8088`, `5432`, `11434`,
-  `8080`, `2202`, `2203`) to `127.0.0.1:` in `docker-compose.yml` — never `0.0.0.0`.
+  `8080`, `2202`, `2203`, `4000`) to `127.0.0.1:` in `docker-compose.yml` — never `0.0.0.0`.
+- **No `:?` required-var syntax on optional compose profiles:** `docker-compose` v2
+  interpolates `${VAR:?...}` across the entire `docker-compose.yml` before filtering by
+  `--profile`, breaking worker commands (e.g., `jl up-gpu-remote`, `jl up`) when
+  optional-profile secrets are unset. Always use `${VAR:-}` in `docker-compose.yml` and
+  enforce non-empty required-secret checks inside the profile's `justfile` recipe
+  (e.g., `control-plane-up`) after SOPS decryption.
 - **Runtime-agnostic Justfile recipes:** Always use `{{CONTAINER_CMD}}` (guarded
   against `"none"` when optional, e.g. `certs`) instead of hardcoded `podman`. For
   recipes forwarding CLI flags (e.g. `register-key`, `rotate-auth-key`), declare
@@ -219,3 +237,22 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
 - **Single-source `TS_MACHINE_ID`:** Always call `scripts/detect-machine-id.sh`
   (normalizes to lowercase alnum, max 10 chars, default `laptop`) instead of
   duplicating hostname `if/elif` blocks.
+
+## 11. v2.5 Always-On Control Plane & SOPS Conventions
+
+- **Role Enforcement (`bootstrap.sh --role control-plane|worker`):** Single-leader guard
+  queries `tailscale status --json` for `tag:control-plane` (override only with
+  `--force-takeover`). Worker mode safe-demotes local Hermes units, archives
+  `~/.hermes/kanban.db`, and stops control-plane containers (destructive purge requires
+  `--purge-control-plane`).
+- **Ephemeral SOPS Loading (`jl control-plane-up`):** Decrypts
+  `secrets/control-plane.enc.yaml` into memory via
+  `source <(sops --decrypt --output-type dotenv ...)` (zero plaintext on disk) with
+  fallback to `secrets/tailscale.enc.yaml` for `TS_OAUTH_*`.
+- **Separate Read-Only Tailscale OAuth Client:** Tailscale locks OAuth scopes at creation
+  time. Keep the `keys:write` rotator client in `secrets/tailscale.enc.yaml` untouched and
+  put a dedicated read-only client (`devices:core:read` + `keys:read`) in
+  `secrets/control-plane.enc.yaml` for `cp-tailscale-exporter`.
+- **Pinned Dependencies:** Never use `redis:latest` (pin `redis:7-alpine` for AFFiNE);
+  mount `affine/config/config.json` to both `/root/.affine/config/config.json` and
+  `/app/config.json`; never add StackStorm or couple Hermes to Forgejo's DB.
