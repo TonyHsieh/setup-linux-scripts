@@ -1,0 +1,241 @@
+groups:
+  - name: homelab_service_topology
+    interval: 15s
+    rules:
+      # ------------------------------------------------------------------------
+      # Nodes: 1 = UP, 0 = DOWN (live health joined from Prometheus / Blackbox)
+      # ------------------------------------------------------------------------
+      # Foundation (Required)
+      - record: homelab_topology_node
+        expr: max(up{job="node-hosts", node="envy"}) or vector(0)
+        labels:
+          id: "envy"
+          title: "Envy (Control Plane)"
+          subTitle: "REQUIRED • Foundation"
+          tier: "required"
+          layer: "foundation"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-tcp", instance="cp-postgres:5432"}) or vector(0)
+        labels:
+          id: "cp-postgres"
+          title: "PostgreSQL 16"
+          subTitle: "REQUIRED • Foundation"
+          tier: "required"
+          layer: "foundation"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-tcp", instance="cp-redis:6379"}) or vector(0)
+        labels:
+          id: "cp-redis"
+          title: "Redis 7"
+          subTitle: "REQUIRED • Foundation"
+          tier: "required"
+          layer: "foundation"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-tcp", instance="traefik-ingress:80"}) or vector(0)
+        labels:
+          id: "traefik-ingress"
+          title: "Traefik Ingress"
+          subTitle: "REQUIRED • Foundation"
+          tier: "required"
+          layer: "foundation"
+
+      - record: homelab_topology_node
+        expr: vector(1)
+        labels:
+          id: "cp-prometheus"
+          title: "Prometheus"
+          subTitle: "REQUIRED • Observability"
+          tier: "required"
+          layer: "foundation"
+
+      - record: homelab_topology_node
+        expr: max(up{job="blackbox-services"}) or vector(0)
+        labels:
+          id: "cp-blackbox"
+          title: "Blackbox Exporter"
+          subTitle: "REQUIRED • Observability"
+          tier: "required"
+          layer: "foundation"
+
+      # Control Plane Services (Required)
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://cp-affine:3010/"}) or vector(0)
+        labels:
+          id: "cp-affine"
+          title: "AFFiNE"
+          subTitle: "REQUIRED • Control Plane"
+          tier: "required"
+          layer: "control-plane"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://cp-forgejo:3000/api/healthz"}) or vector(0)
+        labels:
+          id: "cp-forgejo"
+          title: "Forgejo (Git)"
+          subTitle: "REQUIRED • Control Plane"
+          tier: "required"
+          layer: "control-plane"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://cp-litellm:4000/health/liveliness"}) or vector(0)
+        labels:
+          id: "cp-litellm"
+          title: "LiteLLM Gateway"
+          subTitle: "REQUIRED • Control Plane"
+          tier: "required"
+          layer: "control-plane"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://cp-grafana:3000/api/health"}) or vector(0)
+        labels:
+          id: "cp-grafana"
+          title: "Grafana"
+          subTitle: "REQUIRED • Observability"
+          tier: "required"
+          layer: "control-plane"
+
+      # Observability & Workers (Optional / Degradable)
+      - record: homelab_topology_node
+        expr: max(tailscale_up) or vector(0)
+        labels:
+          id: "cp-tailscale-exporter"
+          title: "Tailscale Exporter"
+          subTitle: "OPTIONAL • Observability"
+          tier: "optional"
+          layer: "observability"
+
+      - record: homelab_topology_node
+        expr: max(up{job="node-hosts", node="asus-wsl"}) or vector(0)
+        labels:
+          id: "asus-wsl"
+          title: "asus-wsl (GPU Worker)"
+          subTitle: "OPTIONAL • Worker Node"
+          tier: "optional"
+          layer: "workers"
+
+      - record: homelab_topology_node
+        expr: max(up{job="node-hosts", node="thinkpad"}) or vector(0)
+        labels:
+          id: "thinkpad"
+          title: "thinkpad (Worker)"
+          subTitle: "OPTIONAL • Worker Node"
+          tier: "optional"
+          layer: "workers"
+
+      # Optional Local Apps
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://bentopdf:8080/"}) or vector(0)
+        labels:
+          id: "bentopdf"
+          title: "BentoPDF"
+          subTitle: "OPTIONAL • Local App"
+          tier: "optional"
+          layer: "apps"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://local-open-webui:8080/health"}) or vector(0)
+        labels:
+          id: "local-open-webui"
+          title: "Open WebUI"
+          subTitle: "OPTIONAL • Local App"
+          tier: "optional"
+          layer: "apps"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://local-ollama:11434/api/tags"}) or vector(0)
+        labels:
+          id: "local-ollama"
+          title: "Ollama (Envy)"
+          subTitle: "OPTIONAL • Local LLM"
+          tier: "optional"
+          layer: "apps"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://local-ubooquity:2202/"}) or vector(0)
+        labels:
+          id: "local-ubooquity"
+          title: "Ubooquity (Books)"
+          subTitle: "OPTIONAL • Media App"
+          tier: "optional"
+          layer: "apps"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-services", instance="http://local-plex:32400/identity"}) or vector(0)
+        labels:
+          id: "local-plex"
+          title: "Plex Media"
+          subTitle: "OPTIONAL • Media App"
+          tier: "optional"
+          layer: "apps"
+
+      # ------------------------------------------------------------------------
+      # Dependency Edges: parent (more critical) -> child (dependent)
+      # Ordered as a clean tree so Grafana Node Graph lays out strictly by tier.
+      # ------------------------------------------------------------------------
+      # Level 0 (Envy) -> Level 1 (Required Foundation)
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "envy->cp-postgres", source: "envy", target: "cp-postgres", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "envy->cp-redis", source: "envy", target: "cp-redis", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "envy->cp-prometheus", source: "envy", target: "cp-prometheus", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "envy->traefik-ingress", source: "envy", target: "traefik-ingress", mainStat: "required" }
+
+      # Level 1 (Foundation) -> Level 2 (Required Control Plane)
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-postgres->cp-affine", source: "cp-postgres", target: "cp-affine", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-redis->cp-affine", source: "cp-redis", target: "cp-affine", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-postgres->cp-forgejo", source: "cp-postgres", target: "cp-forgejo", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-redis->cp-litellm", source: "cp-redis", target: "cp-litellm", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-prometheus->cp-grafana", source: "cp-prometheus", target: "cp-grafana", mainStat: "required" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-prometheus->cp-blackbox", source: "cp-prometheus", target: "cp-blackbox", mainStat: "required" }
+
+      # Level 2 (Control Plane / Foundation) -> Level 3 (Optional Workers & Apps)
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-litellm->cp-affine", source: "cp-litellm", target: "cp-affine", mainStat: "optional (AI)" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-litellm->asus-wsl", source: "cp-litellm", target: "asus-wsl", mainStat: "optional (GPU)" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-prometheus->cp-tailscale-exporter", source: "cp-prometheus", target: "cp-tailscale-exporter", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-prometheus->thinkpad", source: "cp-prometheus", target: "thinkpad", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->bentopdf", source: "traefik-ingress", target: "bentopdf", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-open-webui", source: "traefik-ingress", target: "local-open-webui", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-ubooquity", source: "traefik-ingress", target: "local-ubooquity", mainStat: "optional" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "traefik-ingress->local-plex", source: "traefik-ingress", target: "local-plex", mainStat: "optional" }
+
+      # Level 3 -> Level 4 (Optional Sub-dependency)
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "local-open-webui->local-ollama", source: "local-open-webui", target: "local-ollama", mainStat: "optional" }

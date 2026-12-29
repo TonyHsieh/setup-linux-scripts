@@ -68,3 +68,4 @@ router_settings:
 
 litellm_settings:
   callbacks: ["prometheus"]   # Exposes /metrics for Grafana failover & spend tracking
+  require_auth_for_metrics_endpoint: false
