@@ -1,0 +1,37 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: control-plane-alerts
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: required-service-down
+        title: Required Homelab Service Down
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.title }} ({{ $labels.id }}) is DOWN"
+        labels:
+          severity: critical
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: homelab_topology_node{tier="required"}
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { params: [1], type: lt }
+                  operator: { type: and }
+                  reducer: { type: last }
+              refId: C

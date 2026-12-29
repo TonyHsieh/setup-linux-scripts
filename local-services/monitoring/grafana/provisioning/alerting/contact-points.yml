@@ -1,0 +1,11 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: homelab-discord
+    receivers:
+      - uid: homelab-discord-webhook
+        type: discord
+        settings:
+          url: ${GRAFANA_DISCORD_WEBHOOK_URL}
+        disableResolveMessage: false

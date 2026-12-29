@@ -74,6 +74,9 @@
   xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/tailscale-overview.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/tailscale-overview.json;
   xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/node-hosts.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/node-hosts.json;
   xdg.dataFile."local-services/monitoring/grafana/provisioning/dashboards/json/service-topology.json".source = ../local-services/monitoring/grafana/provisioning/dashboards/json/service-topology.json;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/alerting/rules.yml".source = ../local-services/monitoring/grafana/provisioning/alerting/rules.yml;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/alerting/contact-points.yml".source = ../local-services/monitoring/grafana/provisioning/alerting/contact-points.yml;
+  xdg.dataFile."local-services/monitoring/grafana/provisioning/alerting/policies.yml".source = ../local-services/monitoring/grafana/provisioning/alerting/policies.yml;
   xdg.dataFile."local-services/tailscale/serve-litellm.json".source = ../local-services/tailscale/serve-litellm.json;
   xdg.dataFile."local-services/tailscale/serve-git.json".source = ../local-services/tailscale/serve-git.json;
   xdg.dataFile."local-services/tailscale/serve-affine.json".source = ../local-services/tailscale/serve-affine.json;

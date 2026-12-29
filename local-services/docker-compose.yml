@@ -730,6 +730,7 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
       GF_PANELS_DISABLE_SANITIZE_HTML: "true"
+      GRAFANA_DISCORD_WEBHOOK_URL: ${GRAFANA_DISCORD_WEBHOOK_URL:-}
     volumes:
       - cp-grafana-data:/var/lib/grafana
       - "${LOCAL_SERVICES_DIR:-~/.local/share/local-services}/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro"
