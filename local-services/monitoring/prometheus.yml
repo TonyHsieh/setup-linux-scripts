@@ -73,6 +73,21 @@ scrape_configs:
       - target_label: __address__
         replacement: cp-blackbox:9115
 
+  - job_name: "blackbox-gpu"
+    metrics_path: /probe
+    params:
+      module: [http_2xx_asus_gpu]
+    static_configs:
+      - targets:
+          - https://100.71.1.26/v1/models
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: cp-blackbox:9115
+
   - job_name: "litellm"
     static_configs:
       - targets: ["cp-litellm:4000"]

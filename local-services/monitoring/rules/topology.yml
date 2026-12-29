@@ -111,10 +111,19 @@ groups:
         expr: max(up{job="node-hosts", node="asus-wsl"}) or vector(0)
         labels:
           id: "asus-wsl"
-          title: "asus-wsl (GPU Worker)"
+          title: "asus-wsl (Host)"
           subTitle: "OPTIONAL • Worker Node"
           tier: "optional"
           layer: "workers"
+
+      - record: homelab_topology_node
+        expr: max(probe_success{job="blackbox-gpu", instance="https://100.71.1.26/v1/models"}) or vector(0)
+        labels:
+          id: "asus-gpu-llm"
+          title: "Qwen4 LLM (asus-gpu)"
+          subTitle: "OPTIONAL • Remote GPU LLM"
+          tier: "optional"
+          layer: "apps"
 
       - record: homelab_topology_node
         expr: max(up{job="node-hosts", node="thinkpad"}) or vector(0)
@@ -215,7 +224,13 @@ groups:
         labels: { id: "cp-litellm->cp-affine", source: "cp-litellm", target: "cp-affine", mainStat: "optional (AI)" }
       - record: homelab_topology_edge
         expr: vector(1)
-        labels: { id: "cp-litellm->asus-wsl", source: "cp-litellm", target: "asus-wsl", mainStat: "optional (GPU)" }
+        labels: { id: "cp-litellm->asus-gpu-llm", source: "cp-litellm", target: "asus-gpu-llm", mainStat: "optional (GPU)" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "asus-wsl->asus-gpu-llm", source: "asus-wsl", target: "asus-gpu-llm", mainStat: "optional (GPU)" }
+      - record: homelab_topology_edge
+        expr: vector(1)
+        labels: { id: "cp-prometheus->asus-wsl", source: "cp-prometheus", target: "asus-wsl", mainStat: "optional" }
       - record: homelab_topology_edge
         expr: vector(1)
         labels: { id: "cp-prometheus->cp-tailscale-exporter", source: "cp-prometheus", target: "cp-tailscale-exporter", mainStat: "optional" }

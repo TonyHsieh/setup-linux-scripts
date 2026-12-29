@@ -4,6 +4,16 @@ modules:
     timeout: 5s
     http:
       valid_status_codes: [200, 301, 302, 401]
+  http_2xx_asus_gpu:
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: [200]
+      headers:
+        Host: asus-gpu.komodo-sole.ts.net
+      tls_config:
+        server_name: asus-gpu.komodo-sole.ts.net
+        insecure_skip_verify: true
   tcp_connect:
     prober: tcp
     timeout: 3s
