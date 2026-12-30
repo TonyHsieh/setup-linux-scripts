@@ -843,17 +843,122 @@ update-agents:
     #!/usr/bin/env bash
     set -euo pipefail
     SCRIPT_DIR="$(cd "$(dirname "{{justfile()}}")/.." && pwd)"
+
+    # Map: cmd|pkg_prefix|display_name
+    AGENTS=(
+        "opencode|opencode|OpenCode"
+        "claude|claude-code|Claude Code"
+        "herdr|herdr|Herdr"
+        "agy|antigravity-cli|Antigravity CLI"
+        "hermes|hermes-agent|Hermes Agent"
+    )
+
+    declare -A BEFORE_PATH BEFORE_VER AFTER_PATH AFTER_VER
+
+    get_agent_info() {
+        local cmd="$1" pkg="$2" bin real drv ver
+        bin="$(command -v "$cmd" 2>/dev/null || true)"
+        if [ -z "$bin" ]; then
+            echo "|not installed"
+            return
+        fi
+        real="$(readlink -f "$bin" 2>/dev/null || echo "$bin")"
+        drv="$(basename "$(dirname "$(dirname "$real")")")"
+        ver="${drv#*-}"          # strip 32-char nix hash + '-'
+        ver="${ver#${pkg}-}"     # strip package name prefix
+        echo "${real}|${ver}"
+    }
+
+    for entry in "${AGENTS[@]}"; do
+        IFS='|' read -r cmd pkg _ <<< "$entry"
+        IFS='|' read -r BEFORE_PATH["$cmd"] BEFORE_VER["$cmd"] <<< "$(get_agent_info "$cmd" "$pkg")"
+    done
+
     echo "==> 🔄 Surgically updating AI agent suite (numtide/llm-agents.nix)..."
     nix flake update llm-agents --flake "$SCRIPT_DIR"
     echo "==> Activating updated agents via Home Manager..."
     home-manager switch --flake "$SCRIPT_DIR"
-    echo "🎉 AI CLI agent suite successfully updated to latest upstream releases!"
+
+    hash -r 2>/dev/null || true
+    CHANGED=()
+
     echo ""
-    echo "ℹ️  Post-upgrade service restarts (for long-running Nix-backed daemons):"
-    echo "   • Antigravity remote-control (if active):"
-    echo "       agy remote-control stop && agy remote-control start --name \"asus-agy-laptop\""
-    echo "   • Hermes gateway (if running): refresh nix-webapp-dist.conf & 'hermes -p default gateway restart'"
-    echo "   • Herdr supervisor (if running): 'jl herdr-down && jl herdr-up'"
+    echo "======================================================================"
+    echo "📦 AI Agent Upgrade Summary"
+    echo "======================================================================"
+    for entry in "${AGENTS[@]}"; do
+        IFS='|' read -r cmd pkg label <<< "$entry"
+        IFS='|' read -r AFTER_PATH["$cmd"] AFTER_VER["$cmd"] <<< "$(get_agent_info "$cmd" "$pkg")"
+        bpath="${BEFORE_PATH[$cmd]}"
+        apath="${AFTER_PATH[$cmd]}"
+        bver="${BEFORE_VER[$cmd]}"
+        aver="${AFTER_VER[$cmd]}"
+
+        if [ -z "$bpath" ] && [ -n "$apath" ]; then
+            printf "  🆕 %-16s %s\n" "$label" "installed ($aver)"
+            CHANGED+=("$cmd")
+        elif [ "$bpath" != "$apath" ]; then
+            if [ "$bver" != "$aver" ]; then
+                printf "  ⬆️  %-16s %s -> %s\n" "$label" "$bver" "$aver"
+            else
+                printf "  🔁 %-16s %s (rebuilt)\n" "$label" "$aver"
+            fi
+            CHANGED+=("$cmd")
+        else
+            printf "  ✅ %-16s %s (unchanged)\n" "$label" "$aver"
+        fi
+    done
+
+    echo "======================================================================"
+    if [ ${#CHANGED[@]} -eq 0 ]; then
+        echo "✅ All AI agents are already up to date — no restarts needed!"
+        exit 0
+    fi
+
+    echo "👉 Actions needed to use the updated agents:"
+    for cmd in "${CHANGED[@]}"; do
+        case "$cmd" in
+            opencode)
+                echo "   • OpenCode (CLI only): exit any running 'opencode' TUI and relaunch."
+                ;;
+            claude)
+                echo "   • Claude Code (CLI only): exit any running 'claude' session and relaunch."
+                ;;
+            agy)
+                if pgrep -f 'agy.*remote-control' >/dev/null 2>&1; then
+                    echo "   • Antigravity remote-control (RUNNING — restart required):"
+                    echo "       agy remote-control stop && agy remote-control start --name \"$(hostname -s)-agy\""
+                else
+                    echo "   • Antigravity CLI: remote-control not running; just restart any open 'agy' session."
+                fi
+                ;;
+            herdr)
+                if (command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet herdr 2>/dev/null) || pgrep -x herdr >/dev/null 2>&1; then
+                    echo "   • Herdr supervisor (RUNNING — restart required):"
+                    echo "       jl herdr-down && jl herdr-up"
+                else
+                    echo "   • Herdr: daemon not running; next 'jl herdr-up' / 'hc' will use the new binary."
+                fi
+                ;;
+            hermes)
+                if (command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null) || pgrep -f 'hermes.*gateway' >/dev/null 2>&1; then
+                    echo "   • Hermes gateway (RUNNING — restart required):"
+                    DROPIN="$HOME/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf"
+                    NEW_DIST="$(grep -oE '/nix/store/[^"'\'' ]+-hermes-frontend[^"'\'' ]+/share/hermes-webapp' "${AFTER_PATH[hermes]}" 2>/dev/null | head -n1 || true)"
+                    if [ -f "$DROPIN" ] && [ -n "$NEW_DIST" ] && ! grep -qF "$NEW_DIST" "$DROPIN"; then
+                        echo "       ⚠️  hermes-frontend store path changed — update $DROPIN to:"
+                        echo "           $NEW_DIST"
+                        echo "       then run: systemctl --user daemon-reload && hermes -p default gateway restart"
+                    else
+                        echo "       hermes -p default gateway restart"
+                    fi
+                else
+                    echo "   • Hermes Agent: gateway not running; new 'hermes' CLI sessions pick it up automatically."
+                fi
+                ;;
+        esac
+    done
+    echo "======================================================================"
 
 # Spawn an agent into a supervised Herdr workspace pane (e.g. jl herdr-spawn claude or jl herdr-spawn agy)
 herdr-spawn AGENT *ARGS:
