@@ -941,16 +941,47 @@ update-agents:
                 fi
                 ;;
             hermes)
-                if (command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null) || pgrep -f 'hermes.*gateway' >/dev/null 2>&1; then
-                    echo "   • Hermes gateway (RUNNING — restart required):"
-                    DROPIN="$HOME/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf"
-                    NEW_DIST="$(grep -oE '/nix/store/[^"'\'' ]+-hermes-frontend[^"'\'' ]+/share/hermes-webapp' "${AFTER_PATH[hermes]}" 2>/dev/null | head -n1 || true)"
-                    if [ -f "$DROPIN" ] && [ -n "$NEW_DIST" ] && ! grep -qF "$NEW_DIST" "$DROPIN"; then
-                        echo "       ⚠️  hermes-frontend store path changed — update $DROPIN to:"
-                        echo "           $NEW_DIST"
-                        echo "       then run: systemctl --user daemon-reload && hermes -p default gateway restart"
+                HERMES_WRAPPER="${AFTER_PATH[hermes]}"
+                UNIT="$HOME/.config/systemd/user/hermes-gateway.service"
+                DROPIN="$HOME/.config/systemd/user/hermes-gateway.service.d/nix-webapp-dist.conf"
+                NEW_PYTHON_STORE="$(grep -oE '/nix/store/[^"'\'' /]+-python3-[^"'\'' /]+-env' "$HERMES_WRAPPER" 2>/dev/null | head -n1 || true)"
+                NEW_UNWRAPPED_STORE="$(grep -oE '/nix/store/[^"'\'' /]+-hermes-agent-unwrapped-[^"'\'' /]+' "$HERMES_WRAPPER" 2>/dev/null | head -n1 || true)"
+                NEW_FRONTEND_STORE="$(grep -oE '/nix/store/[^"'\'' /]+-hermes-frontend-[^"'\'' /]+' "$HERMES_WRAPPER" 2>/dev/null | head -n1 || true)"
+                UNIT_UPDATED=0
+
+                if [ -f "$DROPIN" ] && [ -n "$NEW_FRONTEND_STORE" ]; then
+                    if grep -qE '/nix/store/[^"'\'' /]+-hermes-frontend-[^"'\'' /]+' "$DROPIN" && ! grep -qF "$NEW_FRONTEND_STORE" "$DROPIN"; then
+                        sed -E "s|/nix/store/[^\"' /]+-hermes-frontend-[^\"' /]+|${NEW_FRONTEND_STORE}|g" "$DROPIN" > "${DROPIN}.tmp" && mv -f "${DROPIN}.tmp" "$DROPIN"
+                        UNIT_UPDATED=1
+                        echo "   • Hermes gateway: refreshed $DROPIN -> $(basename "$NEW_FRONTEND_STORE")"
+                    fi
+                fi
+
+                if [ -f "$UNIT" ]; then
+                    UNIT_TMP="${UNIT}.tmp"
+                    cp "$UNIT" "$UNIT_TMP"
+                    [ -n "$NEW_PYTHON_STORE" ]    && sed -i -E "s|/nix/store/[^\"' /]+-python3-[^\"' /]+-env|${NEW_PYTHON_STORE}|g" "$UNIT_TMP"
+                    [ -n "$NEW_UNWRAPPED_STORE" ] && sed -i -E "s|/nix/store/[^\"' /]+-hermes-agent-unwrapped-[^\"' /]+|${NEW_UNWRAPPED_STORE}|g" "$UNIT_TMP"
+                    [ -n "$NEW_FRONTEND_STORE" ]  && sed -i -E "s|/nix/store/[^\"' /]+-hermes-frontend-[^\"' /]+|${NEW_FRONTEND_STORE}|g" "$UNIT_TMP"
+                    if ! cmp -s "$UNIT" "$UNIT_TMP"; then
+                        mv -f "$UNIT_TMP" "$UNIT"
+                        UNIT_UPDATED=1
+                        echo "   • Hermes gateway: refreshed $UNIT to updated Nix store paths."
                     else
-                        echo "       hermes -p default gateway restart"
+                        rm -f "$UNIT_TMP"
+                    fi
+                fi
+
+                if [ "$UNIT_UPDATED" -eq 1 ] && command -v systemctl >/dev/null 2>&1; then
+                    systemctl --user daemon-reload 2>/dev/null || true
+                fi
+
+                if (command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null) || pgrep -f 'hermes.*gateway' >/dev/null 2>&1; then
+                    echo "   • Hermes gateway (RUNNING — restarting gracefully)..."
+                    if "${HERMES_WRAPPER}" -p default gateway restart; then
+                        echo "       ✅ Hermes gateway restarted on updated runtime."
+                    else
+                        echo "       ⚠️  Gateway restart failed — run manually: hermes -p default gateway restart"
                     fi
                 else
                     echo "   • Hermes Agent: gateway not running; new 'hermes' CLI sessions pick it up automatically."

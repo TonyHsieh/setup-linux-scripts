@@ -170,9 +170,10 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
     ```
     If a running `agy` session hits `sandbox setup: exec /proc/self/exe: no such file or directory`
     after an upgrade, restarting `agy` (and `agy remote-control`) clears it.
-  - **Other Nix-backed agent daemons (if active):** Refresh `hermes-gateway.service` /
-    `nix-webapp-dist.conf` and restart (`systemctl --user daemon-reload && hermes -p default gateway restart`),
-    restart Herdr (`jl herdr-down && jl herdr-up` when panes are idle), and rebuild the Layer 3
+  - **Other Nix-backed agent daemons (if active):** `jl update-agents` automatically refreshes
+    `hermes-gateway.service` + `nix-webapp-dist.conf`, runs `systemctl --user daemon-reload`,
+    and gracefully restarts `hermes -p default gateway restart` when `hermes-agent` changes;
+    restart Herdr (`jl herdr-down && jl herdr-up` when panes are idle) and rebuild the Layer 3
     image (`jl build-agent-image`) if used.
 - **Aligned Nixpkgs + Home Manager bump:** Run `nix flake update nixpkgs home-manager`
   followed by `jl switch` to avoid `Home Manager version X and Nixpkgs version Y`
