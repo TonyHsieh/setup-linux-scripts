@@ -283,9 +283,11 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
     `affine_migration` (`--no-deps` on long-running services) when `cp-affine` is already
     running; if stuck, stop it with `podman stop -t 5 cp-affine-migration` (Podman blocks `rm`
     due to `cp-affine`'s dependency).
-  - Always set `AFFINE_SERVER_EXTERNAL_URL` and `AFFINE_SERVER_HTTPS="true"` in
-    `docker-compose.yml` or AFFiNE advertises `baseUrl: http://localhost:3010` and breaks
-    `/admin/setup`.
+  - Always set `AFFINE_SERVER_EXTERNAL_URL`, `AFFINE_SERVER_HTTPS="true"`, and
+    `DEPLOYMENT_TYPE="selfhosted"` in `docker-compose.yml` — without `DEPLOYMENT_TYPE=selfhosted`,
+    AFFiNE's Rust `server-native` runtime returns `customEndpointMode: "unavailable"` and
+    `privateEndpointSupported: false` (hiding the "Use a custom API-compatible endpoint" checkbox
+    in Workspace Settings → Integrations → AI BYOK even when `config.json` enables them).
 - **Prometheus, Exporters & LiteLLM `/metrics`:**
   - `adinhodovic/tailscale-exporter` is on **Docker Hub** (`docker.io/...`, not `ghcr.io`),
     listens on **`:9250`**, and requires all 9 read-only Tailscale OAuth scopes (including

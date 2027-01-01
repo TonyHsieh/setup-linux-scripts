@@ -628,6 +628,7 @@ services:
     environment:
       DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
+      DEPLOYMENT_TYPE: "selfhosted"
       AFFINE_SERVER_EXTERNAL_URL: https://affine.${TAILNET_DOMAIN:-komodo-sole.ts.net}
       AFFINE_SERVER_HTTPS: "true"
     volumes:
@@ -650,6 +651,7 @@ services:
     environment:
       DATABASE_URL: postgres://${PG_USER:-controlplane}:${PG_PASSWORD:-}@postgres:5432/affine
       REDIS_SERVER_HOST: redis
+      DEPLOYMENT_TYPE: "selfhosted"
       AFFINE_SERVER_EXTERNAL_URL: https://affine.${TAILNET_DOMAIN:-komodo-sole.ts.net}
       AFFINE_SERVER_HTTPS: "true"
     volumes:

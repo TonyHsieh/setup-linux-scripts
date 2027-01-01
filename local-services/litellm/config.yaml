@@ -55,17 +55,18 @@ router_settings:
   redis_port: 6379
   redis_db: 1             # Isolated from AFFiNE on Redis DB 0
 
-  # Failover chain: Local GPU -> Primary Cloud -> Secondary Cloud
+  # Failover chain: Local GPU -> OpenAI (tier-cloud-backup, full structured output) -> Anthropic (tier-cloud)
   # (If using a subscription bridge as primary fallback, point clients at tier-cloud-sub
-  #  or add "tier-cloud-sub" ahead of "tier-cloud" once CLOUD_SUBSCRIPTION_BASE_URL is live.)
+  #  or add "tier-cloud-sub" ahead of "tier-cloud-backup" once CLOUD_SUBSCRIPTION_BASE_URL is live.)
   fallbacks:
-    - tier-local: ["tier-cloud", "tier-cloud-backup"]
-    - tier-cloud-sub: ["tier-cloud", "tier-cloud-backup"]
+    - tier-local: ["tier-cloud-backup", "tier-cloud"]
+    - tier-cloud-sub: ["tier-cloud-backup", "tier-cloud"]
     - tier-cloud: ["tier-cloud-backup"]
 
   context_window_fallbacks:
-    - tier-local: ["tier-cloud", "tier-cloud-backup"]
+    - tier-local: ["tier-cloud-backup", "tier-cloud"]
 
 litellm_settings:
   callbacks: ["prometheus"]   # Exposes /metrics for Grafana failover & spend tracking
   require_auth_for_metrics_endpoint: false
+  drop_params: true           # Drop client params (e.g. temperature=0.0, logprobs) unsupported by reasoning models
