@@ -555,6 +555,8 @@ services:
     restart: unless-stopped
     depends_on:
       - redis
+    extra_hosts:
+      - "asus-gpu.komodo-sole.ts.net:100.71.1.26"
     ports:
       - "127.0.0.1:4000:4000"
     environment:
