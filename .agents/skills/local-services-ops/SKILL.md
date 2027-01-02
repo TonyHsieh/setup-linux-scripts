@@ -304,3 +304,20 @@ If the model dropdown is empty even though `local-llama-cpp` or `local-ollama` i
   - In Grafana `nodeGraph` panels, `color` requires a **CSS color string** (emit via PromQL
     `label_replace` e.g. `#22c55e` / `#ef4444` / `#f59e0b`), not numeric `0`/`1` or
     `calculateField` with literal constants.
+- **Multi-Network Traefik & `agent-airgap` Labels:**
+  - Always keep `--providers.docker.network=local-services_local-mesh` on `traefik` in
+    `docker-compose.yml` — GPU containers (`llama-cpp`, `strata`, `ollama`) attach to both
+    `local-mesh` and `agent-airgap`; without this flag, Traefik can pick the unreachable
+    `agent-airgap` IP and hang `https://<id>-gpu.komodo-sole.ts.net` / `https://llama.localhost`.
+  - When creating `agent-airgap` outside Compose (e.g., `jl agent-container ... local`),
+    pass `--label com.docker.compose.network=agent-airgap --label com.docker.compose.project=local-services`
+    so `docker-compose` accepts the pre-existing network.
+- **LiteLLM 3-Tier Failover (`tier-local` → `tier-cloud-sub` → Cloud APIs):**
+  - `cp-litellm` runs in rootless Podman (`1.1.1.1` DNS, no MagicDNS) — keep
+    `extra_hosts: ["asus-gpu.komodo-sole.ts.net:100.71.1.26"]` in `docker-compose.yml` and
+    use `https://asus-gpu.komodo-sole.ts.net/v1` (HTTPS, not HTTP, which 301-redirects).
+  - Tier 2 (`tier-cloud-sub`) is served by `cli-sub-bridge.service` (`scripts/cli-sub-bridge.py`,
+    installed via `jl init-sub-bridge` on `envy` at `100.126.45.31:8787`, default order
+    `sub-agy,sub-codex,sub-claude`, 5-min negative cooldown cache).
+  - OpenCode runs a persistent `opencode serve --service` background daemon: after adding or
+    changing `LITELLM_API_KEY` in shell config, run `exec bash && opencode service restart`.

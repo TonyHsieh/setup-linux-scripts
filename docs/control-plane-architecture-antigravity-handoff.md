@@ -349,42 +349,46 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 ```
 
-### 3.3 Configurable LiteLLM Failover Config (`local-services/litellm/config.yaml`)
+### 3.3 Configurable 3-Tier LiteLLM Failover Config (`local-services/litellm/config.yaml`)
 
-This supports **both** pay-per-token API keys (Gemini, Anthropic, OpenAI, DeepSeek, OpenRouter) and **flat-rate \$20/mo or \$100/mo subscriptions** (by pointing `tier-cloud-sub` at a local OpenAI-compatible subscription proxy/CLI bridge, or by assigning subscription-backed CLI harnesses directly inside `herdr`/Hermes profiles):
+LiteLLM (`https://litellm.komodo-sole.ts.net/v1`) implements a **3-tier automatic failover chain** shared by OpenCode, AFFiNE BYOK, Hermes, and any OpenAI-compatible client:
+
+1. **Tier 1 — `tier-local` (Local GPU Worker):** Routes to `https://asus-gpu.komodo-sole.ts.net/v1` (`local-llama-cpp` / `local-strata` over Tailscale; `cp-litellm` uses `extra_hosts: ["asus-gpu.komodo-sole.ts.net:100.71.1.26"]` because rootless Podman uses `1.1.1.1` rather than Tailscale MagicDNS).
+2. **Tier 2 — `tier-cloud-sub` (Flat-Rate Monthly Subscriptions via `cli-sub-bridge.service`):** Runs `scripts/cli-sub-bridge.py` (stdlib-only Python) as a user systemd unit on `envy` bound to `100.126.45.31:8787` (installed via `jl init-sub-bridge`, bearer-authenticated via `CLOUD_SUBSCRIPTION_API_KEY` from SOPS). Wraps your logged-in Nix CLIs in read-only/no-tools mode in priority order `SUB_BRIDGE_ORDER=sub-agy,sub-codex,sub-claude` with a 5-minute negative cooldown cache for unauthenticated or rate-limited CLIs. Individual aliases (`tier-sub-agy`, `tier-sub-codex`, `tier-sub-claude`) are also exposed.
+3. **Tier 3 — Pay-Per-Token Cloud APIs:** Falls back to `tier-cloud-backup` (OpenAI) → `tier-cloud` (Anthropic) if both ASUS GPU and monthly subscriptions are unavailable or rate-limited.
 
 ```yaml
 model_list:
-  # 1. Local GPU Worker (Intermittent 8GB VRAM laptop over Tailscale)
+  # 1. Tier 1: Local GPU Worker (Intermittent 8GB VRAM laptop over Tailscale)
   - model_name: tier-local
     litellm_params:
       model: openai/qwen4-35b-a3b
       api_base: os.environ/GPU_LAPTOP_BASE_URL
-      api_key: "local-no-key"
+      api_key: os.environ/GPU_LAPTOP_API_KEY
       timeout: 60
 
-  # 2. Optional Flat-Rate Subscription Tier ($20/mo or $100/mo via local OAuth/CLI bridge)
-  #    Uncomment or enable via env when running a subscription-backed OpenAI-compatible bridge
+  # 2. Tier 2: Flat-Rate Monthly Subscriptions (cli-sub-bridge.service on envy :8787)
   - model_name: tier-cloud-sub
     litellm_params:
-      model: openai/subscription-default
+      model: os.environ/CLOUD_SUBSCRIPTION_MODEL     # openai/subscription-default
       api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
       api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
-      timeout: 120
+      timeout: 180
+  # Plus explicit per-CLI aliases: tier-sub-agy, tier-sub-codex, tier-sub-claude
 
-  # 3. Configurable Primary Cloud API (swap provider via CLOUD_PRIMARY_MODEL + key in SOPS)
-  #    Examples: gemini/gemini-2.5-pro, anthropic/claude-sonnet-4-5, openrouter/deepseek/deepseek-r1
+  # 3. Tier 3: Configurable Cloud APIs (Anthropic / OpenAI / Gemini / OpenRouter via SOPS)
   - model_name: tier-cloud
     litellm_params:
       model: os.environ/CLOUD_PRIMARY_MODEL
       api_key: os.environ/CLOUD_PRIMARY_API_KEY
+      api_base: os.environ/CLOUD_PRIMARY_API_BASE
       timeout: 120
 
-  # 4. Configurable Secondary Cloud API (used if Primary hits 429 rate-limit or outage)
   - model_name: tier-cloud-backup
     litellm_params:
       model: os.environ/CLOUD_SECONDARY_MODEL
       api_key: os.environ/CLOUD_SECONDARY_API_KEY
+      api_base: os.environ/CLOUD_SECONDARY_API_BASE
       timeout: 120
 
 router_settings:
@@ -394,18 +398,25 @@ router_settings:
   redis_port: 6379
   redis_db: 1             # Isolated from AFFiNE on DB 0
 
-  # Failover chain: Local GPU -> Subscription (if configured) -> Primary API -> Secondary API
+  # Failover chain: Local GPU -> Monthly Subscriptions -> OpenAI -> Anthropic
   fallbacks:
-    - tier-local: ["tier-cloud", "tier-cloud-backup"]
-    - tier-cloud-sub: ["tier-cloud", "tier-cloud-backup"]
+    - tier-local: ["tier-cloud-sub", "tier-cloud-backup", "tier-cloud"]
+    - tier-cloud-sub: ["tier-cloud-backup", "tier-cloud"]
     - tier-cloud: ["tier-cloud-backup"]
 
   context_window_fallbacks:
-    - tier-local: ["tier-cloud", "tier-cloud-backup"]
+    - tier-local: ["tier-cloud-sub", "tier-cloud-backup", "tier-cloud"]
 
 litellm_settings:
   callbacks: ["prometheus"]   # Exposes /metrics for Grafana failover tracking
+  require_auth_for_metrics_endpoint: false
+  drop_params: true
 ```
+
+**Client Wiring (OpenCode & Shell):**
+- `home/shell.nix` automatically exports `LITELLM_API_KEY` in-memory from `secrets/control-plane.enc.yaml` (`LITELLM_MASTER_KEY`) on interactive shell startup (zero plaintext keys on disk).
+- `dotfiles/opencode/opencode.json` registers the `litellm` provider (`tier-local`, `tier-cloud-sub`, `tier-cloud`, `tier-cloud-backup`) using `{env:LITELLM_API_KEY}`. After updating shell env vars, run `exec bash && opencode service restart` so the persistent `opencode serve --service` background daemon picks up the key.
+- To activate additional Tier 2 subscriptions later on `envy`, run `codex login` or `claude` (`/login`) and optionally `systemctl --user restart cli-sub-bridge.service`.
 
 ### 3.4 AFFiNE BYOK Config (`local-services/affine/config/config.json`)
 
