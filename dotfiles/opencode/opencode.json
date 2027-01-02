@@ -60,7 +60,10 @@
       },
       "models": {
         "tier-local": {
-          "name": "LiteLLM: tier-local (Local GPU -> Cloud Failover)"
+          "name": "LiteLLM: tier-local (Local GPU -> Subs -> Cloud)"
+        },
+        "tier-cloud-sub": {
+          "name": "LiteLLM: tier-cloud-sub (Monthly Subscriptions)"
         },
         "tier-cloud": {
           "name": "LiteLLM: tier-cloud (Primary Cloud)"

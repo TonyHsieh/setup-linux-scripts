@@ -1623,6 +1623,55 @@ init-metrics:
         echo "⚠️  node_exporter not found yet — run 'jl switch' to install prometheus-node-exporter, then re-run 'jl init-metrics'."
     fi
 
+# Install & start systemd user service for Tier 2 CLI Subscription Bridge (Codex / Claude / Gemini / AGY)
+init-sub-bridge: _require-control-plane
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v tailscale >/dev/null 2>&1; then
+        echo "❌ tailscale CLI not found." >&2
+        exit 1
+    fi
+    TS_IP="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+    if [ -z "$TS_IP" ]; then
+        echo "❌ Tailscale IPv4 not available. Run 'jl init-tailscale' first." >&2
+        exit 1
+    fi
+    REPO_DIR=""
+    for d in "{{justfile_directory()}}/.." "$HOME/_Projects/setup-linux-scripts" "$HOME/setup-linux-scripts"; do
+        if [ -f "$d/scripts/cli-sub-bridge.py" ]; then
+            REPO_DIR="$(cd "$d" && pwd)"
+            break
+        fi
+    done
+    if [ -z "$REPO_DIR" ]; then
+        echo "❌ scripts/cli-sub-bridge.py not found." >&2
+        exit 1
+    fi
+    SOPS_KEY="$HOME/.ssh/id_ed25519"
+    [ -f "$HOME/.config/sops/age/keys.txt" ] && SOPS_KEY="$HOME/.config/sops/age/keys.txt"
+    mkdir -p "$HOME/.config/systemd/user"
+    cat << EOF > "$HOME/.config/systemd/user/cli-sub-bridge.service"
+    [Unit]
+    Description=LiteLLM Tier 2 CLI Subscription Bridge (Codex, Claude, Gemini, AGY)
+    After=network-online.target
+
+    [Service]
+    Type=simple
+    Environment=PATH=%h/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin
+    Environment=SUB_BRIDGE_HOST=${TS_IP}
+    Environment=SUB_BRIDGE_PORT=8787
+    Environment=SUB_BRIDGE_ORDER=sub-codex,sub-claude,sub-gemini,sub-agy
+    ExecStart=/usr/bin/env bash -c 'export CLOUD_SUBSCRIPTION_API_KEY="\$(SOPS_AGE_KEY_FILE="${SOPS_KEY}" sops --decrypt --extract '\''["CLOUD_SUBSCRIPTION_API_KEY"]'\'' "${REPO_DIR}/secrets/control-plane.enc.yaml" 2>/dev/null || true)"; exec python3 "${REPO_DIR}/scripts/cli-sub-bridge.py"'
+    Restart=on-failure
+    RestartSec=5
+
+    [Install]
+    WantedBy=default.target
+    EOF
+    systemctl --user daemon-reload
+    systemctl --user enable --now cli-sub-bridge.service
+    echo "✅ Enabled cli-sub-bridge.service (http://${TS_IP}:8787/v1)"
+
 # Run deterministic test gate & 2-strike escalation script (Phase 2 hook)
 gate card_id *test_cmd:
     @bash {{justfile_directory()}}/../scripts/gate.sh "{{card_id}}" {{test_cmd}}

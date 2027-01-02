@@ -22,14 +22,35 @@ model_list:
   #     api_key: os.environ/GPU_WORKER_2_API_KEY
   #     timeout: 60
 
-  # 2. Optional Flat-Rate Subscription Tier ($20/mo or $100/mo via OpenAI-compatible OAuth/CLI bridge)
-  #    Set CLOUD_SUBSCRIPTION_BASE_URL & CLOUD_SUBSCRIPTION_API_KEY via SOPS/.env to activate
+  # 2. Flat-Rate Monthly Subscription Tier (Tier 2: cli-sub-bridge on envy wrapping codex/claude/gemini/agy)
+  #    Set CLOUD_SUBSCRIPTION_BASE_URL & CLOUD_SUBSCRIPTION_API_KEY via SOPS to activate
   - model_name: tier-cloud-sub
     litellm_params:
       model: os.environ/CLOUD_SUBSCRIPTION_MODEL
       api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
       api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
-      timeout: 120
+      timeout: 180
+
+  - model_name: tier-sub-codex
+    litellm_params:
+      model: openai/sub-codex
+      api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
+      api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
+      timeout: 180
+
+  - model_name: tier-sub-claude
+    litellm_params:
+      model: openai/sub-claude
+      api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
+      api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
+      timeout: 180
+
+  - model_name: tier-sub-gemini
+    litellm_params:
+      model: openai/sub-gemini
+      api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
+      api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
+      timeout: 180
 
   # 3. Configurable Primary Cloud API (swap provider via CLOUD_PRIMARY_MODEL + key in SOPS/.env)
   #    Examples: gemini/gemini-2.5-pro, anthropic/claude-sonnet-4-5, openrouter/deepseek/deepseek-r1
@@ -55,16 +76,14 @@ router_settings:
   redis_port: 6379
   redis_db: 1             # Isolated from AFFiNE on Redis DB 0
 
-  # Failover chain: Local GPU -> OpenAI (tier-cloud-backup, full structured output) -> Anthropic (tier-cloud)
-  # (If using a subscription bridge as primary fallback, point clients at tier-cloud-sub
-  #  or add "tier-cloud-sub" ahead of "tier-cloud-backup" once CLOUD_SUBSCRIPTION_BASE_URL is live.)
+  # Failover chain: Local GPU -> Monthly Subscriptions (tier-cloud-sub) -> OpenAI (tier-cloud-backup) -> Anthropic (tier-cloud)
   fallbacks:
-    - tier-local: ["tier-cloud-backup", "tier-cloud"]
+    - tier-local: ["tier-cloud-sub", "tier-cloud-backup", "tier-cloud"]
     - tier-cloud-sub: ["tier-cloud-backup", "tier-cloud"]
     - tier-cloud: ["tier-cloud-backup"]
 
   context_window_fallbacks:
-    - tier-local: ["tier-cloud-backup", "tier-cloud"]
+    - tier-local: ["tier-cloud-sub", "tier-cloud-backup", "tier-cloud"]
 
 litellm_settings:
   callbacks: ["prometheus"]   # Exposes /metrics for Grafana failover & spend tracking
