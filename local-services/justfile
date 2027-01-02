@@ -1652,7 +1652,7 @@ init-sub-bridge: _require-control-plane
     mkdir -p "$HOME/.config/systemd/user"
     cat << EOF > "$HOME/.config/systemd/user/cli-sub-bridge.service"
     [Unit]
-    Description=LiteLLM Tier 2 CLI Subscription Bridge (Codex, Claude, Gemini, AGY)
+    Description=LiteLLM Tier 2 CLI Subscription Bridge (Codex, Claude, AGY)
     After=network-online.target
 
     [Service]
@@ -1660,7 +1660,7 @@ init-sub-bridge: _require-control-plane
     Environment=PATH=%h/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin
     Environment=SUB_BRIDGE_HOST=${TS_IP}
     Environment=SUB_BRIDGE_PORT=8787
-    Environment=SUB_BRIDGE_ORDER=sub-codex,sub-claude,sub-gemini,sub-agy
+    Environment=SUB_BRIDGE_ORDER=sub-codex,sub-claude,sub-agy
     ExecStart=/usr/bin/env bash -c 'export CLOUD_SUBSCRIPTION_API_KEY="\$(SOPS_AGE_KEY_FILE="${SOPS_KEY}" sops --decrypt --extract '\''["CLOUD_SUBSCRIPTION_API_KEY"]'\'' "${REPO_DIR}/secrets/control-plane.enc.yaml" 2>/dev/null || true)"; exec python3 "${REPO_DIR}/scripts/cli-sub-bridge.py"'
     Restart=on-failure
     RestartSec=5

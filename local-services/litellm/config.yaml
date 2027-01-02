@@ -45,9 +45,9 @@ model_list:
       api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
       timeout: 180
 
-  - model_name: tier-sub-gemini
+  - model_name: tier-sub-agy
     litellm_params:
-      model: openai/sub-gemini
+      model: openai/sub-agy
       api_base: os.environ/CLOUD_SUBSCRIPTION_BASE_URL
       api_key: os.environ/CLOUD_SUBSCRIPTION_API_KEY
       timeout: 180

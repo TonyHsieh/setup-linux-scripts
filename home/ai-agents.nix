@@ -39,7 +39,6 @@ in
     llmPkgs.opencode
     llmPkgs.claude-code
     llmPkgs.codex
-    llmPkgs.gemini-cli
     llmPkgs.herdr
     llmPkgs.antigravity-cli
     llmPkgs.hermes-agent

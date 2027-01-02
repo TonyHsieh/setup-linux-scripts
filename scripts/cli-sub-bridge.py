@@ -25,10 +25,10 @@ API_KEY = os.environ.get("CLOUD_SUBSCRIPTION_API_KEY", "").strip()
 TIMEOUT_SEC = int(os.environ.get("SUB_BRIDGE_TIMEOUT", "180"))
 WORK_DIR = os.environ.get("SUB_BRIDGE_WORKDIR", os.path.join(tempfile.gettempdir(), "cli-sub-bridge-work"))
 
-SUPPORTED_MODELS = ("sub-codex", "sub-claude", "sub-gemini", "sub-agy")
+SUPPORTED_MODELS = ("sub-codex", "sub-claude", "sub-agy")
 DEFAULT_ORDER = [
     m.strip()
-    for m in os.environ.get("SUB_BRIDGE_ORDER", "sub-codex,sub-claude,sub-gemini,sub-agy").split(",")
+    for m in os.environ.get("SUB_BRIDGE_ORDER", "sub-codex,sub-claude,sub-agy").split(",")
     if m.strip()
 ]
 
@@ -157,17 +157,11 @@ def invoke_backend(model: str, system_prompt: str, user_prompt: str) -> tuple[in
             if os.path.exists(out_file):
                 os.remove(out_file)
             return 504, f"codex timed out after {TIMEOUT_SEC}s"
-    elif model == "sub-gemini":
-        bin_path = find_bin("gemini")
-        if not bin_path:
-            return 503, "gemini CLI not installed"
-        cmd = [bin_path, "-p", "", "--output-format", "text"]
-        stdin_data = combined
     elif model == "sub-agy":
         bin_path = find_bin("agy")
         if not bin_path:
             return 503, "agy CLI not installed"
-        cmd = [bin_path, "-p", combined, "--output-format", "text"]
+        cmd = [bin_path, "-p", combined, "--output-format", "text", "--disable-slash-commands", "--sandbox"]
         stdin_data = ""
     else:
         return 404, f"Unknown model '{model}'. Supported: {', '.join(SUPPORTED_MODELS)}, subscription-default"
