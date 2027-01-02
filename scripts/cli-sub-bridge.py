@@ -23,7 +23,11 @@ HOST = os.environ.get("SUB_BRIDGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("SUB_BRIDGE_PORT", "8787"))
 API_KEY = os.environ.get("CLOUD_SUBSCRIPTION_API_KEY", "").strip()
 TIMEOUT_SEC = int(os.environ.get("SUB_BRIDGE_TIMEOUT", "180"))
+COOLDOWN_SEC = int(os.environ.get("SUB_BRIDGE_COOLDOWN_SEC", "300"))
 WORK_DIR = os.environ.get("SUB_BRIDGE_WORKDIR", os.path.join(tempfile.gettempdir(), "cli-sub-bridge-work"))
+
+# In-memory cooldown map: model -> (expires_at_epoch, last_error_msg)
+_COOLDOWN: dict[str, tuple[float, str]] = {}
 
 SUPPORTED_MODELS = ("sub-codex", "sub-claude", "sub-agy")
 DEFAULT_ORDER = [
@@ -274,11 +278,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
         reply_text = None
 
         for candidate in candidates:
+            now = time.time()
+            cd = _COOLDOWN.get(candidate)
+            if cd and now < cd[0] and len(candidates) > 1:
+                self.log_message("skipping %s (in cooldown %.0fs remaining)", candidate, cd[0] - now)
+                last_status, last_err = 503, cd[1]
+                continue
             status, result = invoke_backend(candidate, system_prompt, user_prompt)
             if status == 200:
+                _COOLDOWN.pop(candidate, None)
                 used_model = candidate
                 reply_text = result
                 break
+            if status in (429, 503):
+                _COOLDOWN[candidate] = (time.time() + COOLDOWN_SEC, result)
             last_status = status
             last_err = result
             self.log_message("backend %s failed (%d): %s", candidate, status, result)
