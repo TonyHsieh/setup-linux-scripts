@@ -1119,7 +1119,10 @@ agent-container AGENT BRANCH="agent/container-task" MODE="cloud" RUNTIME="runc":
     if [ "{{MODE}}" = "local" ]; then
         echo "==> 🔒 STRICTLY-LOCAL AIR-GAPPED MODE: Public internet egress is disabled (internal network: agent-airgap)."
         if ! {{CONTAINER_CMD}} network inspect agent-airgap >/dev/null 2>&1; then
-            {{CONTAINER_CMD}} network create --internal agent-airgap >/dev/null
+            {{CONTAINER_CMD}} network create --internal \
+                --label com.docker.compose.network=agent-airgap \
+                --label com.docker.compose.project=local-services \
+                agent-airgap >/dev/null
         fi
         NET_ARGS=(--network=agent-airgap)
         if {{CONTAINER_CMD}} ps -q -f name=local-strata 2>/dev/null | grep -q .; then

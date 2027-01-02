@@ -65,7 +65,7 @@ This repository adheres to strict architectural boundaries governing how tools a
 - **[`AGENTS.md`](AGENTS.md)** — Repository operating rules & prompt injections for autonomous agents
 - **[`docs/prime-directives.md`](docs/prime-directives.md)** — Architectural Prime Directives manifesto
 - **[`docs/agent-skills-and-plugins.md`](docs/agent-skills-and-plugins.md)** — Declarative agent skills (`pstack`) & native lifecycle plugins (`ponytail`)
-- **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, untrusted-model isolation, and Hermes Kanban swarms
+- **[`docs/agent-sandboxes-and-swarms.md`](docs/agent-sandboxes-and-swarms.md)** — 3-Layer sandboxing, gVisor containers, [safely testing untrusted/abliterated local LLMs](docs/agent-sandboxes-and-swarms.md#31-safely-testing-untrusted-or-abliterated-local-llms-step-by-step), and Hermes Kanban swarms
 - **[`docs/agent-sandbox-k8s-roadmap.md`](docs/agent-sandbox-k8s-roadmap.md)** — Evolution from local Podman to GitOps Kubernetes (ArgoCD + Kargo)
 - **[`docs/hp-envy-cachyos.md`](docs/hp-envy-cachyos.md)** — HP ENVY Notebook (`envy`, CachyOS) Tier 0 Wi-Fi, lid-open `rfkill`, Intel 3165, and `systemd-resolved` hardware fixes
 
@@ -574,7 +574,7 @@ jl herdr-down    # Stop Herdr background daemon
 jl herdr-spawn <a> # Spawn agent pane in Herdr (e.g., jl herdr-spawn agy or claude)
 jl update-agents # Surgically update AI CLI agents (llm-agents) without local compilation
 
-# 🛡️ Autonomous Agent Sandboxes (Layer 2 & Layer 3)
+# 🛡️ Autonomous Agent Sandboxes (Layer 2 & Layer 3 — see docs/agent-sandboxes-and-swarms.md for air-gapped untrusted/abliterated LLM testing)
 jl agent-sandbox <a> [br] # Spawn agent in isolated worktree with safeGit & stripped secrets (L2)
 jl build-agent-image     # Build declarative OCI image via Nix and load into Podman
 jl agent-container <a> [br] [m] [rt] # Run agent in rootless Podman/gVisor container (L3, modes: cloud/local)

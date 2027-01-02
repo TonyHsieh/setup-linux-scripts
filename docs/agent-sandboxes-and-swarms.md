@@ -93,6 +93,52 @@ jl agent-container hermes agent/untrusted-task local gvisor
 > [!WARNING]
 > **Why Layer 3 Matters Even for Containerized Local Models:** Running `llama.cpp` or `Strata` in Podman does **not** stop poisoned GGUF Jinja2 chat templates (e.g., third-party Hugging Face re-uploads injecting malicious tool calls via `--jinja`). The inference server only returns JSON; an unsandboxed host agent is what executes the shell command. Always use `MODE="local"` (air-gapped, `--cap-drop=ALL`) when pointing a coding agent at unverified community weights. See **[Local Model Supply-Chain & Chat-Template Security](ollama-guide.md#-11-local-model-supply-chain--chat-template-security)**.
 
+### 3.1 Safely Testing Untrusted or Abliterated Local LLMs (Step-by-Step)
+
+When trying a community or abliterated GGUF (for example, an abliterated Qwen4 re-upload from Hugging Face), isolate both the **Tailnet** and the **agent** so the experimental model cannot affect production routing or execute host commands:
+
+1. **Take the Tailnet GPU endpoint offline during testing (recommended)** so your control plane (`envy` / LiteLLM / AFFiNE) does not route live traffic to the experimental model:
+   ```bash
+   jl down-gpu-remote
+   ```
+2. **Start `local-llama-cpp` with the experimental Hugging Face repo** using the `LLAMA_HF_REPO` and `LLAMA_ALIAS` overrides in `local-services/docker-compose.yml`:
+   ```bash
+   LLAMA_HF_REPO="<hf-user>/<abliterated-qwen4-gguf>:<quant>" \
+   LLAMA_ALIAS="qwen4-test" \
+   jl up-qwen4-fast
+   ```
+   Monitor download and load progress:
+   ```bash
+   jl qwen4-logs
+   ls -lh ~/.cache/llama.cpp/models--*/blobs   # active downloads end in .downloadInProgress
+   jl qwen4-status
+   ```
+3. **Choose your isolation level:**
+   - **Option A — Chat-only (zero host tool access):** Open `https://llama.localhost` (or `http://127.0.0.1:8080`) in your browser. With no coding agent attached, the model cannot run commands or read host files.
+   - **Option B — Tool-enabled coding agent in an air-gapped Layer 3 container:**
+     ```bash
+     # Build the Layer 3 image once (or after flake.lock updates)
+     jl build-agent-image
+
+     # Launch inside a throwaway worktree on the internal-only agent-airgap network
+     jl agent-container opencode agent/abliterated-test local
+     # Or with gVisor (if runsc is installed):
+     jl agent-container opencode agent/abliterated-test local gvisor
+     ```
+     Inside `agent-airgap` (`internal: true`), the container has **no internet, no LAN, no `local-mesh` access, no `~/.ssh` or SOPS keys**, and routes inference exclusively to `http://local-llama-cpp:8080/v1`.
+4. **Clean up and revert to your verified Qwen4 model:**
+   ```bash
+   # Revert to the default verified unsloth Qwen4 GGUF
+   jl up-qwen4-fast
+
+   # Re-enable the Tailnet GPU endpoint for LiteLLM / control plane
+   jl up-gpu-remote
+
+   # (Optional) Delete the test GGUF cache to reclaim disk space
+   ls -ld ~/.cache/llama.cpp/models--*
+   # rm -rf ~/.cache/llama.cpp/models--<hf-user>--<abliterated-repo>
+   ```
+
 ---
 
 ## 🐝 4. Hermes Kanban Swarms: Multi-Agent Collaboration
