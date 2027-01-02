@@ -29,10 +29,10 @@ WORK_DIR = os.environ.get("SUB_BRIDGE_WORKDIR", os.path.join(tempfile.gettempdir
 # In-memory cooldown map: model -> (expires_at_epoch, last_error_msg)
 _COOLDOWN: dict[str, tuple[float, str]] = {}
 
-SUPPORTED_MODELS = ("sub-codex", "sub-claude", "sub-agy")
+SUPPORTED_MODELS = ("sub-agy", "sub-codex", "sub-claude")
 DEFAULT_ORDER = [
     m.strip()
-    for m in os.environ.get("SUB_BRIDGE_ORDER", "sub-codex,sub-claude,sub-agy").split(",")
+    for m in os.environ.get("SUB_BRIDGE_ORDER", "sub-agy,sub-codex,sub-claude").split(",")
     if m.strip()
 ]
 
