@@ -50,6 +50,25 @@
           "name": "Qwen4-35B-A3B UD-IQ4_XS (Strata)"
         }
       }
+    },
+    "litellm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM Control Plane Router",
+      "options": {
+        "baseURL": "https://litellm.komodo-sole.ts.net/v1",
+        "apiKey": "{env:LITELLM_API_KEY}"
+      },
+      "models": {
+        "tier-local": {
+          "name": "LiteLLM: tier-local (Local GPU -> Cloud Failover)"
+        },
+        "tier-cloud": {
+          "name": "LiteLLM: tier-cloud (Primary Cloud)"
+        },
+        "tier-cloud-backup": {
+          "name": "LiteLLM: tier-cloud-backup (Secondary Cloud)"
+        }
+      }
     }
   },
   "mcp": {

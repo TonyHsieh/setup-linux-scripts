@@ -158,6 +158,29 @@
       # This file is ignored by Git, preserved across Home Manager updates, and takes effect immediately.
       [[ -f ~/.bashrc.local ]] && source ~/.bashrc.local
 
+      # Load LiteLLM Control Plane router key in-memory from SOPS (zero plaintext secrets on disk)
+      if [ -z "''${LITELLM_API_KEY:-}" ] && command -v sops >/dev/null 2>&1; then
+        for _cp_sec in "$HOME/_Projects/setup-linux-scripts/secrets/control-plane.enc.yaml" "$HOME/setup-linux-scripts/secrets/control-plane.enc.yaml"; do
+          if [ -f "$_cp_sec" ]; then
+            _sops_key="''${SOPS_AGE_KEY_FILE:-}"
+            if [ -z "$_sops_key" ]; then
+              if [ -f "$HOME/.config/sops/age/keys.txt" ]; then
+                _sops_key="$HOME/.config/sops/age/keys.txt"
+              elif [ -f "$HOME/.ssh/id_ed25519" ]; then
+                _sops_key="$HOME/.ssh/id_ed25519"
+              fi
+            fi
+            if [ -n "$_sops_key" ]; then
+              _litellm_key="$(SOPS_AGE_KEY_FILE="$_sops_key" sops --decrypt --extract '["LITELLM_MASTER_KEY"]' "$_cp_sec" 2>/dev/null || true)"
+              [ -n "$_litellm_key" ] && export LITELLM_API_KEY="$_litellm_key"
+            fi
+            unset _sops_key _litellm_key
+            break
+          fi
+        done
+        unset _cp_sec
+      fi
+
       ##### 6. Direnv & Starship Shell Integration #####
       # Initialized BEFORE ble-attach so ble.sh captures the styled Starship prompt immediately on startup
       if command -v direnv >/dev/null 2>&1; then
