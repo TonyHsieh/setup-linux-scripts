@@ -44,10 +44,11 @@ in
     llmPkgs.hermes-agent
   ];
 
-  # Declarative OpenCode skills, commands & curated pstack skills
+  # Declarative OpenCode skills, commands, plugins & curated pstack skills
   xdg.configFile = {
     "opencode/skills/agy/SKILL.md".source = ../dotfiles/opencode/skills/agy/SKILL.md;
     "opencode/commands/agy.md".source = ../dotfiles/opencode/commands/agy.md;
+    "opencode/plugins/litellm-backend-toast.js".source = ../dotfiles/opencode/plugins/litellm-backend-toast.js;
   } // mkPstackLinks "opencode/skills";
 
   # Declarative skill fan-out for Antigravity, Claude Code & Hermes
